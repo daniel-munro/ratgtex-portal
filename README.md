@@ -54,7 +54,7 @@ with the API code for the published prediction panel.
 
 ### Using Rollup to bundle the visualization scripts
 
-Use Node.js 18 or later. Install the locked dependencies, then build all four bundles:
+Use Node.js 24 (tested with 24.21.0). Install the locked dependencies, then build all four bundles:
 
 ```shell
 npm ci

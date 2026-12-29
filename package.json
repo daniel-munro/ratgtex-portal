@@ -13,7 +13,7 @@
   "devDependencies": {
     "@rollup/plugin-terser": "^1.0.0",
     "jquery": "^3.7.1",
-    "jsdom": "^26.1.0",
+    "jsdom": "^27.4.0",
     "rollup": "^4.67.4",
     "rollup-plugin-node-resolve": "^3.3.0"
   },
