@@ -44,7 +44,7 @@ layout: base
     border-left: 0.4rem solid white;
   }
 
-  #gene-status td { width: 13%; }
+  #gene-status td { width: 10%; }
   .status-significant { background: #00685c; color: white; font-weight: 600; }
   .status-tested { background: #dcebf9; color: #18496f; }
   .status-available { background: #fff0cc; color: #774900; }
@@ -79,12 +79,10 @@ layout: base
       <thead>
         <tr>
           <th scope="col">Tissue</th>
-          <th scope="col" data-mode="expression">Expression</th>
-          <th scope="col" data-mode="isoforms">Isoforms</th>
-          <th scope="col" data-mode="splicing">Splicing</th>
-          <th scope="col" data-mode="alt_TSS">Alt. TSS</th>
-          <th scope="col" data-mode="alt_polyA">Alt. polyA</th>
-          <th scope="col" data-mode="stability">RNA stability</th>
+          {% assign modalities = site.data.modalities | where_exp: "mode", "site.data.release.modalities contains mode.id" %}
+          {% for mode in modalities %}
+          <th scope="col" data-mode="{{ mode.id }}">{{ mode.name }}</th>
+          {% endfor %}
           <th scope="col" data-mode="cross_modality">Cross-modality</th>
         </tr>
       </thead>
@@ -154,7 +152,7 @@ layout: base
 
   function formatSignificantDigits(value, useScientific) {
     if (value === null || value === undefined || value === "") {
-      return value;
+      return "—";
     }
     var num = Number(value);
     if (!Number.isFinite(num)) {
@@ -231,7 +229,7 @@ layout: base
 
     $.ajax({
       dataType: "json",
-      url: `/api/v4/eqtl?geneId=${info.geneId}`,
+      url: `/api/v5/eqtl?geneId=${info.geneId}`,
       success: function (data) {
         $("#eqtl-table").append(
           "<thead><tr><th>Tissue</th><th>Representative Variant ID</th><th>Ref</th><th>Alt</th><th>Adjusted P-Value</th><th>log<sub>2</sub>aFC</th></tr></thead><tbody>",
@@ -261,7 +259,7 @@ layout: base
 
     $.ajax({
       dataType: "json",
-      url: `/api/v4/significantCisEqtls?geneId=${info.geneId}`,
+      url: `/api/v5/significantCisEqtls?geneId=${info.geneId}`,
       success: function (data) {
         $("#eqtl-all-table").append(
           "<thead><tr><th>Tissue</th><th>Variant ID</th><th>Nominal P-Value</th><th>Norm. Effect Size</th></tr></thead><tbody>",
@@ -284,7 +282,7 @@ layout: base
 
     $.ajax({
       dataType: "json",
-      url: `/api/v4/xqtl?geneId=${info.geneId}`,
+      url: `/api/v5/xqtl?geneId=${info.geneId}`,
       success: function (data) {
         $("#xqtl-table").append(
           "<thead><tr><th>Tissue</th><th>Modality</th><th>Phenotype ID</th><th>Representative Variant ID</th><th>Ref</th><th>Alt</th><th>Adjusted P-Value</th></tr></thead><tbody>",
@@ -308,7 +306,7 @@ layout: base
         });
         $("#xqtl-table").append("</tbody>");
         $("#xqtl-table").DataTable({
-          order: [[5, "asc"]], // sort by p-value
+          order: [[6, "asc"]], // sort by p-value
         });
       },
     });
@@ -318,7 +316,7 @@ layout: base
     var gene = window.location.hash.slice(1); // slice removes hash
     $.ajax({
       dataType: "json",
-      url: `/api/v4/gene?geneId=${gene}`,
+      url: `/api/v5/gene?geneId=${gene}`,
       success: function (data) {
         if (data.gene.length == 0) {
           $("#gene-not-found").text(`Gene not found: ${gene}`);

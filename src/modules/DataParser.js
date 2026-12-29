@@ -4,7 +4,7 @@
  */
 "use strict";
 export function getGtexUrls() {
-  const host = "/api/v4/";
+  const host = "/api/v5/";
   return {
     significantCisEqtls: host + "significantCisEqtls?geneId=",
     genotypePhenotypes: host + "genotypePhenotypes?",
@@ -33,7 +33,7 @@ export function getGenotypePhenotypesUrl(geneId, variantId, tissueId, modality =
 }
 
 /** Select one phenotype and organize its values by genotype for a violin plot. */
-export function parseGenotypePhenotype(response, phenotypeId = response.geneId) {
+export function parseGenotypePhenotype(response, phenotypeId = `expression~${response.geneId}`) {
   const phenotype = response.genotypePhenotypes?.find((row) => row.phenotypeId === phenotypeId);
   if (!phenotype) throw new Error(`Phenotype not found: ${phenotypeId}`);
   const json = { ...response, ...phenotype };

@@ -2,7 +2,6 @@
 permalink: /about/samples/
 layout: base
 title: Samples
-version: v4
 ---
 
 <link
@@ -11,33 +10,46 @@ version: v4
   crossorigin="anonymous"
 />
 
-<h1>RatGTEx Samples</h1>
-
-<h2>Rat table</h2>
-<p>
-  <a href="/data/{{ page.version }}/ref/RatGTEx_rats.{{ page.version }}.tsv">
-    (Download TSV)
-  </a>
-</p>
-
-{% include rats.{{ page.version }}.html %}
-
-<hr />
-
-<h2>Sample table</h2>
-<p>
-  <a href="/data/{{ page.version }}/ref/RatGTEx_samples.{{ page.version }}.tsv">
-    (Download TSV)
-  </a>
-</p>
-
-{% include samples.{{ page.version }}.html %}
+{% assign version = site.data.release.version %}
+<h1>RatGTEx {{ version }} samples</h1>
+<p>Samples are listed by source dataset. See the <a href="/#tissues">tissue table</a> for merged datasets. NA indicates an unavailable accession.</p>
+{% assign tables = "rats samples" | split: " " %}
+{% for kind in tables %}
+<h2>{{ kind | capitalize }}</h2>
+<p><a id="{{ kind }}-link" href="/data/{{ version }}/downloads/metadata/{{ kind }}.{{ version }}.tsv">Download TSV</a></p>
+<div class="table-responsive"><table id="{{ kind }}" class="display"></table></div>
+{% endfor %}
 
 <script
   src="https://cdn.datatables.net/1.10.24/js/jquery.dataTables.min.js"
   crossorigin="anonymous"
 ></script>
 <script>
-  $("#rat-table").DataTable();
-  $("#sample-table").DataTable();
+  const accessions = {
+    geo_accession: "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=",
+    biosample_accession: "https://www.ncbi.nlm.nih.gov/biosample/",
+    sra_accession: "https://www.ncbi.nlm.nih.gov/sra/",
+  };
+  async function loadTable(id) {
+    const response = await fetch(document.getElementById(id + "-link").href);
+    if (!response.ok) throw new Error(response.status);
+    const lines = (await response.text()).trimEnd().split(/\r?\n/);
+    const columns = lines.shift().split("\t").map(field => ({
+      title: field.replaceAll("_", " "),
+      render: $.fn.dataTable.render.text(),
+      createdCell(cell, value) {
+        if (!accessions[field] || !value || value === "NA") return;
+        const link = document.createElement("a");
+        link.href = accessions[field] + encodeURIComponent(value);
+        link.textContent = value;
+        cell.replaceChildren(link);
+      },
+    }));
+    $("#" + id).DataTable({ columns, data: lines.map(line => line.split("\t")), deferRender: true });
+  }
+  for (const id of ["rats", "samples"]) {
+    loadTable(id).catch(() => {
+      document.getElementById(id + "-link").after(" — Could not load the interactive table.");
+    });
+  }
 </script>

@@ -1,0 +1,287 @@
+{
+  "version": "v5",
+  "assembly": {
+    "build": "rn8",
+    "name": "GRCr8",
+    "accession": "GCF_036323735.1"
+  },
+  "panel": "ratgtex_v5_round11_3",
+  "tissues": [
+    {
+      "tissue": "Adipose",
+      "name": "Visceral adipose",
+      "site": "Adipose",
+      "color_hex": "17d2eb",
+      "color_rgb": "23,210,235",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 420,
+      "expressed_gene_count": 27090,
+      "egene_count": 13415,
+      "source_datasets": [
+        "Adipose"
+      ]
+    },
+    {
+      "tissue": "Amyg",
+      "name": "Amygdala",
+      "site": "Brain",
+      "color_hex": "1c6b55",
+      "color_rgb": "28,107,85",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 182,
+      "expressed_gene_count": 26717,
+      "egene_count": 8081,
+      "source_datasets": [
+        "Amyg"
+      ]
+    },
+    {
+      "tissue": "BLA",
+      "name": "Basolateral amygdala",
+      "site": "Brain",
+      "color_hex": "ffd700",
+      "color_rgb": "255,215,0",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 189,
+      "expressed_gene_count": 25485,
+      "egene_count": 9616,
+      "source_datasets": [
+        "BLA"
+      ]
+    },
+    {
+      "tissue": "Brain",
+      "name": "Brain hemisphere",
+      "site": "Brain",
+      "color_hex": "75d1c0",
+      "color_rgb": "117,209,192",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 341,
+      "expressed_gene_count": 27728,
+      "egene_count": 13996,
+      "source_datasets": [
+        "Brain"
+      ]
+    },
+    {
+      "tissue": "Eye",
+      "name": "Eye",
+      "site": "Eye",
+      "color_hex": "ff66ff",
+      "color_rgb": "255,102,255",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 53,
+      "expressed_gene_count": 23532,
+      "egene_count": 911,
+      "source_datasets": [
+        "Eye"
+      ]
+    },
+    {
+      "tissue": "Heart",
+      "name": "Heart",
+      "site": "Heart",
+      "color_hex": "d1497d",
+      "color_rgb": "209,73,125",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 167,
+      "expressed_gene_count": 26114,
+      "egene_count": 10027,
+      "source_datasets": [
+        "Heart"
+      ]
+    },
+    {
+      "tissue": "IC",
+      "name": "Insular cortex",
+      "site": "Brain",
+      "color_hex": "9673d1",
+      "color_rgb": "150,115,209",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 148,
+      "expressed_gene_count": 24946,
+      "egene_count": 8846,
+      "source_datasets": [
+        "IC"
+      ]
+    },
+    {
+      "tissue": "IL",
+      "name": "Infralimbic cortex",
+      "site": "Brain",
+      "color_hex": "377eb8",
+      "color_rgb": "55,126,184",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 83,
+      "expressed_gene_count": 25397,
+      "egene_count": 5587,
+      "source_datasets": [
+        "IL"
+      ]
+    },
+    {
+      "tissue": "LHb",
+      "name": "Lateral habenula",
+      "site": "Brain",
+      "color_hex": "4daf4a",
+      "color_rgb": "77,175,74",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 82,
+      "expressed_gene_count": 25498,
+      "egene_count": 4830,
+      "source_datasets": [
+        "LHb"
+      ]
+    },
+    {
+      "tissue": "Liver",
+      "name": "Liver",
+      "site": "Liver",
+      "color_hex": "c2fa82",
+      "color_rgb": "194,250,130",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 422,
+      "expressed_gene_count": 22799,
+      "egene_count": 11468,
+      "source_datasets": [
+        "Liver"
+      ]
+    },
+    {
+      "tissue": "NAcc",
+      "name": "Nucleus accumbens core",
+      "site": "Brain",
+      "color_hex": "e41a1c",
+      "color_rgb": "228,26,28",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 570,
+      "expressed_gene_count": 25583,
+      "egene_count": 13559,
+      "source_datasets": [
+        "NAcc1",
+        "NAcc2",
+        "NAcc3",
+        "NAcc4"
+      ]
+    },
+    {
+      "tissue": "OFC",
+      "name": "Orbitofrontal cortex",
+      "site": "Brain",
+      "color_hex": "ff7f00",
+      "color_rgb": "255,127,0",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 82,
+      "expressed_gene_count": 25290,
+      "egene_count": 5675,
+      "source_datasets": [
+        "OFC"
+      ]
+    },
+    {
+      "tissue": "PL",
+      "name": "Prelimbic cortex",
+      "site": "Brain",
+      "color_hex": "984ea3",
+      "color_rgb": "152,78,163",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 404,
+      "expressed_gene_count": 25733,
+      "egene_count": 13039,
+      "source_datasets": [
+        "PL1",
+        "PL2",
+        "PL3"
+      ]
+    },
+    {
+      "tissue": "pVTA",
+      "name": "Posterior ventral tegmental area",
+      "site": "Brain",
+      "color_hex": "d6ac67",
+      "color_rgb": "214,172,103",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 294,
+      "expressed_gene_count": 25370,
+      "egene_count": 10537,
+      "source_datasets": [
+        "pVTA1",
+        "pVTA2"
+      ]
+    },
+    {
+      "tissue": "RMTg",
+      "name": "Rostromedial tegmental nucleus",
+      "site": "Brain",
+      "color_hex": "915c2d",
+      "color_rgb": "145,92,45",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 81,
+      "expressed_gene_count": 25992,
+      "egene_count": 2001,
+      "source_datasets": [
+        "RMTg"
+      ]
+    },
+    {
+      "tissue": "VMH",
+      "name": "Ventromedial hypothalamus",
+      "site": "Brain",
+      "color_hex": "1b2a41",
+      "color_rgb": "27,42,65",
+      "genotype_panel": "ratgtex_v5_round11_3",
+      "sample_count": 391,
+      "expressed_gene_count": 28322,
+      "egene_count": 13395,
+      "source_datasets": [
+        "VMH"
+      ]
+    }
+  ],
+  "sources": {
+    "Adipose": 420,
+    "Amyg": 182,
+    "BLA": 189,
+    "Brain": 341,
+    "Eye": 53,
+    "Heart": 167,
+    "IC": 148,
+    "IL": 83,
+    "LHb": 82,
+    "Liver": 422,
+    "NAcc1": 77,
+    "NAcc2": 191,
+    "NAcc3": 159,
+    "NAcc4": 143,
+    "OFC": 82,
+    "PL1": 82,
+    "PL2": 192,
+    "PL3": 130,
+    "pVTA1": 153,
+    "pVTA2": 141,
+    "RMTg": 81,
+    "VMH": 391
+  },
+  "modalities": [
+    "alt_polyA",
+    "alt_TSS",
+    "expression",
+    "intron_retention",
+    "isoforms",
+    "RNA_editing",
+    "splicing",
+    "stability"
+  ],
+  "analyses": [
+    "alt_polyA",
+    "alt_TSS",
+    "expression",
+    "intron_retention",
+    "isoforms",
+    "RNA_editing",
+    "splicing",
+    "stability",
+    "cross_modality"
+  ],
+  "has_mash": false
+}

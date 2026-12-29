@@ -12,9 +12,9 @@ import pandas as pd
 import pysam
 
 from api.app import create_app, genotype
-from api.data_store import DataStore, phenotype_index_path
-from api.prepare_phenotypes import build_index
-from api.prepare_catalog import build_catalog
+from api import prepare_release
+from api.data_store import DataStore
+from api.prepare_release import build_catalog, build_phenotypes, sha256
 from api.prepare_predictions import build_index as build_prediction_index
 from api.predictions import archive_path
 
@@ -23,35 +23,82 @@ class APITest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.write("tissue_info.v4.tsv", [{"tissueSiteDetailId": "Brain", "dataset": "cohort", "tissueSiteDetail": "Brain", "colorHex": "123456"}])
-        genes = [{"geneId": gene, "chromosome": "chr1", "start": 1, "end": 100,
-                  "description": "A test gene", "hasEqtl": True, "hasTwas": False}
-                 for gene in ["GeneA", "GeneB", "Empty"]]
-        self.write("gene.v4.tsv", genes)
-        self.write("gene_status.v4.tsv", [
-            {"geneId": gene, "tissue": "Brain", "alt_polyA": "available",
-             "alt_TSS": "tested", "expression": expression, "isoforms": "significant",
-             "splicing": "unavailable", "stability": "tested", "cross_modality": "tested"}
-            for gene, expression in [("Empty", "unavailable"), ("GeneA", "significant"), ("GeneB", "available")]
-        ])
-        self.write("expr/medianGeneExpression.v4.tsv.gz", [{"geneId": "GeneA", "Brain": 3}, {"geneId": "GeneB", "Brain": 2}])
-        self.write("expr/topExpressedGene.v4.tsv", [{"geneId": "GeneA", "tissueSiteDetailId": "Brain", "median": 3, "mtGene": False}, {"geneId": "GeneB", "tissueSiteDetailId": "Brain", "median": 2, "mtGene": True}])
-        for scale in ["tpm", "normalized"]:
-            name = "expr/expr.tpm.Brain.v4_rn8.bed.gz" if scale == "tpm" else "phenos/phenos.Brain.expression.norm.v4_rn8.bed.gz"
-            values = [1, 2, 3, 4, 5] if scale == "tpm" else [-2, -1, 0, 1, 2]
-            self.write(name, [{"#chr": "chr1", "start": 0, "end": 1, "phenotype_id": "GeneA", **dict(zip(["s1", "s2", "s3", "s4", "s5"], values))}])
-        assoc = [{"tissue": "Brain", "gene_id": "GeneA", "variant_id": "chr1:10", "ref": "A", "alt": "G", "pval_beta": .01, "log2_aFC": .5, "rank": 1, "af": .75, "pval_nominal": 1e-8, "slope": .2, "slope_se": .05}]
-        self.write("eqtl/eqtls_indep.v4_rn8.tsv", assoc)
-        self.write("xqtl/xqtls_indep.cross_modality.v4_rn8.tsv", [{**assoc[0], "modality": "expression", "phenotype_id": "GeneA"}])
-        self.write("eqtl/top_assoc.v4_rn8.tsv", [{"tissue": "Brain", "gene_id": "GeneA", "pval_nominal_threshold": .001}])
-        self.write("xqtl/top_assoc.expression.v4_rn8.tsv", [{"tissue": "Brain", "gene_id": "GeneA", "pval_nominal_threshold": .001}])
-        self.write("exon.v4.tsv", [{"geneId": "GeneA", "chromosome": "chr1", "start": 1, "end": 5}])
-        self.write("covar/covar.Brain.expression.v4.tsv", [{"ID": "c1", "s1": 0, "s2": 1, "s3": 0, "s4": -1, "s5": 0}])
-        with zipfile.ZipFile(self.root / "eqtl/all_gene_esnps.v4.zip", "w") as archive:
-            archive.writestr("all_gene_esnps.v4/GeneA.txt", "variantId\ttissueSiteDetailId\tpValue\tnes\nchr1:10\tBrain\t1.23456789e-8\t0.2\n")
-        (self.root / "cis_pvals").mkdir()
-        with zipfile.ZipFile(self.root / "cis_pvals/Brain.v4.zip", "w") as archive:
-            archive.writestr("Brain.v4/GeneA.txt", "variant_id\tpval_nominal\nchr1:10\t1e-8\n")
+        samples = [f"s{i}" for i in range(1, 6)]
+        tissue = dict(tissue="Brain", name="Brain", site="Brain", color_hex="123456",
+                      color_rgb="18,52,86", genotype_panel="cohort", sample_count=5,
+                      expressed_gene_count=2, egene_count=1)
+        self.write("tissues.tsv", [tissue])
+        tissue["source_datasets"] = ["Brain"]
+        self.write("genes.tsv", [dict(gene_id=g, chromosome="chr1", start=1, end=100, strand="+",
+                                      tss=1, description="A test gene", has_eqtl=True, has_twas=False)
+                                 for g in ["GeneA", "GeneB", "Empty"]])
+        self.write("status.tsv", [
+            dict(gene_id=gene, tissue="Brain", expression=status, splicing="unavailable", cross_modality="tested")
+            for gene, status in [("Empty", "unavailable"), ("GeneA", "significant"), ("GeneB", "available")]])
+        self.write("median.tsv.gz", [dict(gene_id="GeneA", Brain=3), dict(gene_id="GeneB", Brain=2)])
+        self.write("top.tsv", [dict(tissue="Brain", gene_id=g, median=v, chromosome="chr1",
+                                    mt_gene=mt, dataset_id="ratgtex_v5", unit="TPM")
+                               for g, v, mt in [("GeneA", 3, False), ("GeneB", 2, True)]])
+        self.write("exons.tsv", [dict(chromosome="chr1", start=start, end=start+2, strand="+",
+                                      gene_id="GeneA", transcript_id="tx", exon_id=f"e{i}",
+                                      exon_number=i, feature_type="exon")
+                                 for i, start in enumerate([1, 10], 1)])
+        assoc = dict(tissue="Brain", gene_id="GeneA", variant_id="chr1:10", ref="A", alt="G",
+                     pval_beta=.01, log2_afc=.5, rank=1, af=.75, pval_nominal=1e-8, slope=.2,
+                     slope_se=.05, chromosome="chr1", position=10, start_distance=9, end_distance=9,
+                     tss_distance=9, num_var=10, modality="expression", phenotype_id="expression~GeneA")
+        splice = dict(assoc, modality="splicing", phenotype_id="splicing~GeneA__intron1", rank=2)
+        independent = {}
+        for analysis, rows in [("expression", [assoc]), ("splicing", [splice]), ("cross_modality", [assoc, splice])]:
+            independent[analysis] = self.root / f"{analysis}.tsv"
+            self.write(independent[analysis], rows)
+        self.catalog_args = (self.root / "catalog.db", "v5", self.root / "genes.tsv", self.root / "exons.tsv",
+                             self.root / "tissues.tsv", self.root / "status.tsv", self.root / "top.tsv", independent)
+        build_catalog(*self.catalog_args)
+        files = []
+        def register(kind, name, **dims):
+            files.append(dict(kind=kind, path=name, **dims))
+        register("catalog", "catalog.db")
+        register("median_tpm", "median.tsv.gz")
+        register("genotypes", "geno/cohort.rn8.vcf.gz")
+        register("significant_eqtls", "pairs.zip")
+        register("rat_ids", "ids.txt", tissue="Brain")
+        (self.root / "ids.txt").write_text("\n".join(samples))
+        with zipfile.ZipFile(self.root / "pairs.zip", "w") as archive:
+            archive.writestr("GeneA.tsv", "gene_id\ttissue\tvariant_id\tpval_nominal\tslope\nGeneA\tBrain\tchr1:10\t1.23456789e-8\t0.2\n")
+        for mode, covariate in [("expression", [0, 1, 0, -1, 0]), ("splicing", [1, 0, -1, 0, 1])]:
+            self.write(f"covar.{mode}.tsv", [{"ID": "pc", **dict(zip(samples, covariate))}])
+            register("covariates", f"covar.{mode}.tsv", tissue="Brain", modality=mode)
+        sources = [*self.catalog_args[2:-1], *independent.values()]
+        for mode, scale, vectors in [
+            ("expression", "tpm", [("GeneA", [1, 2, 3, 4, 5])]),
+            ("expression", "normalized", [("GeneA", [-2, -1, 0, 1, 2])]),
+            ("splicing", "normalized", [("GeneA__intron1", [-2, -1, 0, 1, 2]),
+                                        ("GeneA__intron2", [1]*5), ("GeneB__intron1", [1, 2, 3, 4, 5])])]:
+            base = self.root / f"{mode}.{scale}"
+            bed, annotations = Path(f"{base}.bed.gz"), Path(f"{base}.annotations.tsv")
+            self.write(bed, [{"#chr": "chr1", "start": 0, "end": 1, "phenotype_id": f"{mode}~{name}",
+                              **dict(zip(samples, values))} for name, values in vectors])
+            rows = [dict(tissue="Brain", modality=mode, phenotype_id=f"{mode}~{name}", gene_id=name.split("__")[0],
+                         chromosome="chr1", start=0, end=1, normalized=1, unnormalized=1) for name, _ in vectors]
+            self.write(annotations, rows)
+            threshold = None
+            if scale == "normalized":
+                threshold = Path(f"{base}.threshold.tsv")
+                self.write(threshold, [dict(rows[0], pval_nominal_threshold=.001 if mode == "expression" else .002)])
+            build_phenotypes(f"{base}.db", "v5", "Brain", mode, scale, bed, annotations, threshold)
+            register("phenotype_index", base.name + ".db", tissue="Brain", modality=mode, scale=scale)
+            sources.extend([bed, annotations])
+            if threshold is not None:
+                sources.append(threshold)
+        files.extend(dict(kind="source", path=f.name, sha256=sha256(f)) for f in sources)
+        for entry in files:
+            entry.setdefault("sha256", "")
+        manifest = dict(schema_version=1, release="v5", genotype_panel="cohort", tissues=[tissue],
+                        modalities=["expression", "splicing"], analyses=list(independent), files=files,
+                        mapping=dict(min_mac=2, min_maf=.01, cis_window_bp=1000000),
+                        builder_sha256=sha256(prepare_release.__file__))
+        (self.root / "manifest.json").write_text(json.dumps(manifest))
         (self.root / "geno").mkdir()
         vcf = self.root / "geno/cohort.rn8.vcf"
         header = pysam.VariantHeader()
@@ -72,10 +119,6 @@ class APITest(unittest.TestCase):
                 handle.write(rec)
         pysam.tabix_compress(str(vcf), str(vcf) + ".gz", force=True)
         pysam.tabix_index(str(vcf) + ".gz", preset="vcf", force=True)
-        build_index(self.root / "phenos/phenos.Brain.expression.norm.v4_rn8.bed.gz",
-                    phenotype_index_path(self.root, "Brain", "expression"), "expression",
-                    self.root / "xqtl/top_assoc.expression.v4_rn8.tsv", "Brain")
-        build_catalog(self.root)
         self.store = DataStore(self.root)
         self.app = create_app({"TESTING": True, "RESPONSE_CACHE_BYTES": 0}, self.store)
         self.client = self.app.test_client()
@@ -90,7 +133,7 @@ class APITest(unittest.TestCase):
         pd.DataFrame(rows).to_csv(path, sep="\t", index=False)
 
     def get(self, path):
-        result = self.client.get("/api/v4/" + path)
+        result = self.client.get("/api/v5/" + path)
         self.assertEqual(result.status_code, 200, result.json)
         json.loads(result.data, parse_constant=lambda value: self.fail("Nonstandard JSON: " + value))
         return result.json
@@ -106,7 +149,7 @@ class APITest(unittest.TestCase):
         self.assertNotIn("tissue_info", store.__dict__)
         self.assertEqual(app.test_client().get("/unknown").status_code, 404)
         self.get("metadata")
-        self.assertFalse(self.store._expression)
+        self.assertNotIn("median_expression", self.store.__dict__)
         self.assertNotIn("genes", self.store.__dict__)
 
     def test_gene_status(self):
@@ -114,8 +157,7 @@ class APITest(unittest.TestCase):
         rows = [gene["statusInTissue"][0] for gene in genes]
         self.assertEqual(rows[0]["tissueSiteDetailId"], "Brain")
         self.assertEqual(rows[0]["modalities"], {
-            "expression": "available", "isoforms": "significant", "splicing": "unavailable",
-            "alt_TSS": "tested", "alt_polyA": "available", "stability": "tested",
+            "expression": "available", "splicing": "unavailable",
             "cross_modality": "tested",
         })
         self.assertEqual([(r["expressed"], r["testedEqtl"], r["eqtl"]) for r in rows],
@@ -133,7 +175,7 @@ class APITest(unittest.TestCase):
         eqtl = self.get("eqtl?geneId=GeneA&tissueId=Brain")["eqtl"][0]
         self.assertEqual(eqtl["log2aFC"], .5)
         self.assertEqual(eqtl["slopeSE"], .05)
-        self.assertEqual(self.get("xqtl?geneId=GeneA&modality=expression")["xqtl"][0]["phenotypeId"], "GeneA")
+        self.assertEqual(self.get("xqtl?geneId=GeneA&modality=expression")["xqtl"][0]["phenotypeId"], "expression~GeneA")
         association = self.get("significantCisEqtls?geneId=GeneA")["significantCisEqtls"][0]
         self.assertEqual(association["slope"], association["nes"])
         self.assertEqual(association["pValue"], 1.23456789e-8)
@@ -141,11 +183,13 @@ class APITest(unittest.TestCase):
 
     def test_canonical_endpoints(self):
         meta = self.get("metadata")
-        self.assertIn("/api/v4/genotypePhenotypes", meta["endpoints"])
-        self.assertIn("/api/v4/significantCisEqtls", meta["endpoints"])
+        self.assertIn("/api/v5/genotypePhenotypes", meta["endpoints"])
+        self.assertIn("/api/v5/significantCisEqtls", meta["endpoints"])
         self.assertNotIn("endpointAliases", meta)
+        self.assertEqual(self.client.get("/api/v4/metadata").status_code, 404)
+        self.assertEqual(self.client.get("/api/v4/predictions").status_code, 404)
         for path in ["dyneqtl", "genotypeExpression", "singleTissueEqtl"]:
-            self.assertEqual(self.client.get("/api/v4/" + path).status_code, 404)
+            self.assertEqual(self.client.get("/api/v5/" + path).status_code, 404)
 
     def test_predictions_preserve_scores_and_align_rfids_across_modalities(self):
         output = self.root / "blockstorage"
@@ -160,7 +204,7 @@ class APITest(unittest.TestCase):
                 handle.write(contents)
             build_prediction_index(source, archive_path(output, "Brain", modality))
 
-        response = self.client.get("/api/v4/predictions?geneId=genea,Empty,unknown&rfid=001,002,003,999")
+        response = self.client.get("/api/v5/predictions?geneId=genea,Empty,unknown&rfid=001,002,003,999&tissueId=Brain")
         self.assertEqual(response.status_code, 200, response.json)
         self.assertIn("no-store", response.headers["Cache-Control"])
         result = response.json
@@ -179,7 +223,7 @@ class APITest(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            self.client.get("/api/v4/predictions?geneId=GeneA&rfid=001&modality=splicing").status_code, 503
+            self.client.get("/api/v5/predictions?geneId=GeneA&rfid=001&modality=splicing").status_code, 503
         )
 
     def test_parameter_errors_are_json_and_not_cached(self):
@@ -190,86 +234,39 @@ class APITest(unittest.TestCase):
                  "geneExpression?geneId=GeneA&tissueId=Brain&tissueSiteDetailId=Brain", "variant?variantId=chr1:10&genotypeDatasetId=unknown"]
         for path in cases:
             with self.subTest(path=path):
-                response = self.client.get("/api/v4/" + path)
+                response = self.client.get("/api/v5/" + path)
                 self.assertEqual(response.status_code, 400, response.json)
                 self.assertIn("error", response.json)
                 self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_catalog_filters_counts_order_and_numeric_values(self):
-        import sqlite3
-        rows = [
-            {"tissue": tissue, "gene_id": gene, "variant_id": variant, "modality": modality,
-             "phenotype_id": gene + "__p", "pval_nominal": pvalue, "slope": slope,
-             "rank": rank, "chrom": "chr1", "pos": pos}
-            for tissue, gene, variant, modality, pvalue, slope, rank, pos in [
-                ("Brain", "GeneA", "chr1:30", "splicing", 1.234567890123456e-30, -.25, 2, 30),
-                ("Brain", "GeneB", "chr1:20", "expression", .2, .4, 1, 20),
-                ("Liver", "GeneA", "chr1:10", "splicing", .1, .3, 1, 10),
-                ("Brain", "GeneA", "chr1:40", "expression", .3, None, 1, 40),
-                ("Brain", "GeneA", "chr1:50", "splicing", .4, .7, 3, 50),
-            ]]
-        self.write("xqtl/xqtls_indep.cross_modality.v4_rn8.tsv", rows)
-        self.write("eqtl/eqtls_indep.v4_rn8.tsv", [{k: v for k, v in row.items() if k not in {"modality", "phenotype_id"}} for row in rows])
-        self.write("exon.v4.tsv", [{"geneId": gene, "chromosome": "chr1", "start": start, "end": start + 1}
-                                    for gene, start in [("GeneA", 30), ("GeneB", 20), ("GeneA", 10)]])
-        build_catalog(self.root)
-        self.store.genes
-        self.store.tissues
-        traces = []
-        connect = sqlite3.connect
-        def traced(*args, **kwargs):
-            conn = connect(*args, **kwargs)
-            conn.set_trace_callback(traces.append)
-            return conn
-        with patch("api.data_store.pd.read_csv", side_effect=AssertionError("Catalog must avoid loading source tables")), patch("api.catalog.sqlite3.connect", side_effect=traced):
-            result = self.get("xqtl?geneId=GeneA&tissueId=Brain&modality=splicing&limit=1&offset=1")
-            self.assertEqual(result["pagination"], {"total": 2, "limit": 1, "offset": 1})
-            self.assertEqual(result["xqtl"][0]["variantId"], "chr1:50")
-            self.assertEqual(self.get("eqtl?geneId=GeneA&tissueId=Brain&limit=1")["pagination"]["total"], 3)
-            self.assertEqual(self.get("exon?geneId=GeneA&limit=1&offset=1")["exon"][0]["start"], 10)
-            unpaged = self.get("xqtl?geneId=GeneA")
-            self.assertEqual([r["pos"] for r in unpaged["xqtl"]], [30, 10, 40, 50])
-            self.assertEqual(unpaged["xqtl"][0]["pValue"], 1.234567890123456e-30)
-            self.assertIsNone(unpaged["xqtl"][2]["slope"])
-            self.assertNotIn("pagination", unpaged)
-            self.assertEqual(self.get("xqtl?geneId=Empty&limit=1")["pagination"]["total"], 0)
-            self.assertEqual(self.get("xqtl?geneId=GeneA&modality=isoforms")["xqtl"], [])
-            self.assertEqual(self.get("xqtl?geneId=GeneA&limit=1&offset=100")["xqtl"], [])
-        self.assertTrue(any("LIMIT 1 OFFSET 1" in sql for sql in traces))
-        self.assertTrue(any("count(*)" in sql for sql in traces))
-        for name in ["exons", "eqtls", "xqtls"]:
-            self.assertNotIn(name, self.store.__dict__)
+        page = self.get("xqtl?geneId=GeneA&limit=1&offset=1")
+        self.assertEqual(page["pagination"], dict(total=2, limit=1, offset=1))
+        self.assertEqual(page["xqtl"][0]["rank"], 2)
+        self.assertIsNone(page["xqtl"][0]["log2aFC"])
+        filtered = self.get("xqtl?geneId=GeneA&modality=expression&limit=1")
+        self.assertEqual(filtered["pagination"]["total"], 1)
+        self.assertEqual(filtered["xqtl"][0]["pValue"], 1e-8)
+        self.assertEqual(self.get("exon?geneId=GeneA&offset=1")["exon"][0]["start"], 10)
         self.assertEqual(self.store.catalog_records("exon", "GeneA' OR 1=1 --")[0], [])
 
     def test_catalog_missing_stale_and_invalid_are_service_errors(self):
-        import os
-        import sqlite3
-        catalog = self.root / "api/catalog.sqlite3"
-        catalog.unlink()
+        query = "/api/v5/exon?geneId=GeneA"
+        self.store.hashes["exons.tsv"] = "stale"
         with self.assertLogs(self.app.logger, level="ERROR"):
-            self.assertEqual(self.client.get("/api/v4/exon?geneId=GeneA").status_code, 503)
-        build_catalog(self.root)
-        source = self.root / "exon.v4.tsv"
-        os.utime(source, ns=(source.stat().st_atime_ns, source.stat().st_mtime_ns + 1000000000))
-        with self.assertLogs(self.app.logger, level="ERROR"):
-            self.assertEqual(self.client.get("/api/v4/exon?geneId=GeneA").status_code, 503)
-        # Unrelated catalog collections remain usable.
-        self.assertEqual(len(self.get("eqtl?geneId=GeneA")["eqtl"]), 1)
-        build_catalog(self.root)
-        with sqlite3.connect(catalog) as conn:
-            conn.execute("UPDATE metadata SET value = 'unknown-format' WHERE key = 'format'")
-        with self.assertLogs(self.app.logger, level="ERROR"):
-            self.assertEqual(self.client.get("/api/v4/eqtl?geneId=GeneA").status_code, 503)
+            self.assertEqual(self.client.get(query).status_code, 503)
+            (self.root / "catalog.db").write_bytes(b"invalid")
+            self.assertEqual(self.client.get(query).status_code, 503)
+            (self.root / "catalog.db").unlink()
+            self.assertEqual(self.client.get(query).status_code, 503)
 
     def test_failed_catalog_preparation_preserves_published_database(self):
-        catalog = self.root / "api/catalog.sqlite3"
-        previous = catalog.read_bytes()
-        with (self.root / "exon.v4.tsv").open("a") as handle:
-            handle.write("bad\trow\n")
+        before = sha256(self.catalog_args[0])
+        with (self.root / "exons.tsv").open("a") as handle:
+            handle.write("wrong width\n")
         with self.assertRaises(ValueError):
-            build_catalog(self.root)
-        self.assertEqual(catalog.read_bytes(), previous)
-        self.assertEqual(list(catalog.parent.glob("tmp*.sqlite3")), [])
+            build_catalog(*self.catalog_args)
+        self.assertEqual(before, sha256(self.catalog_args[0]))
 
     def test_expression_scales_samples_and_missing_genes(self):
         row = self.get("geneExpression?geneId=GENEA&tissueId=Brain&includeSampleIds=true")["geneExpression"][0]
@@ -297,9 +294,9 @@ class APITest(unittest.TestCase):
         self.assertIsNone(missing["maf"])
         self.assertIsNone(missing["altAlleleFrequency"])
         self.assertIsNone(missing["pValue"])
-        multi = self.client.get("/api/v4/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:30")
+        multi = self.client.get("/api/v5/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:30")
         self.assertEqual(multi.status_code, 422)
-        self.assertEqual(self.client.get("/api/v4/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:999").status_code, 404)
+        self.assertEqual(self.client.get("/api/v5/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:999").status_code, 404)
         self.assertIsNone(genotype((0, None)))
         self.assertIsNone(genotype((1,)))
         self.assertIsNone(genotype((0, 2)))
@@ -318,7 +315,6 @@ class APITest(unittest.TestCase):
         self.assertEqual(result["notFound"], ["chr1:999", "chr1:0", "invalid", "chr1:30"])
 
     def test_nominal_expression_uses_normalized_values_and_no_pvalue_archive(self):
-        (self.root / "cis_pvals/Brain.v4.zip").unlink()
         normalized = self.phenotype("genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:50")
         self.assertEqual(normalized["associationStatus"], "ok")
         self.assertGreater(normalized["pValue"], 0)
@@ -326,20 +322,7 @@ class APITest(unittest.TestCase):
         self.assertEqual(normalized["degreesOfFreedom"], 2)
 
     def test_multimodal_index_and_association_endpoint(self):
-        from api.data_store import phenotype_index_path
         samples = [f"s{i}" for i in range(1, 6)]
-        source = self.root / "phenos/phenos.Brain.splicing.norm.v4_rn8.bed.gz"
-        self.write(str(source.relative_to(self.root)), [
-            {"#chr": "chr1", "start": 0, "end": 1, "phenotype_id": name, **dict(zip(samples, data))}
-            for name, data in [("GeneA__intron1", [-2, -1, 0, 1, 2]),
-                               ("GeneA__intron2", [1, 1, 1, 1, 1]),
-                               ("GeneB__intron1", [1, 2, 3, 4, 5])]])
-        thresholds = self.root / "xqtl/top_assoc.splicing.v4_rn8.tsv"
-        self.write(str(thresholds.relative_to(self.root)), [{"tissue": "Brain", "gene_id": "GeneA", "pval_nominal_threshold": .002}])
-        # A different covariate from expression proves modality-specific selection.
-        self.write("covar/covar.Brain.splicing.v4.tsv", [{"ID": "c2", **dict(zip(samples, [1, 0, -1, 0, 1]))}])
-        index = phenotype_index_path(self.root, "Brain", "splicing")
-        build_index(source, index, "splicing", thresholds, "Brain")
         query = "genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:50&modality=splicing&includeSampleIds=true"
         # Prime only the small reference/covariate tables, before the guard.
         self.store.genes
@@ -350,41 +333,41 @@ class APITest(unittest.TestCase):
             result = self.get(query)
         self.assertEqual(result["sampleIds"], samples)
         self.assertEqual(result["pValueThreshold"], .002)
-        self.assertEqual([r["phenotypeId"] for r in result["genotypePhenotypes"]], ["GeneA__intron1", "GeneA__intron2"])
+        self.assertEqual([r["phenotypeId"] for r in result["genotypePhenotypes"]], ["splicing~GeneA__intron1", "splicing~GeneA__intron2"])
         self.assertEqual(result["genotypePhenotypes"][0]["associationStatus"], "ok")
         self.assertEqual(result["genotypePhenotypes"][1]["associationStatus"], "no_residual_phenotype_variation")
-        self.assertEqual(len(self.get(query + "&phenotypeId=GeneA__intron1")["genotypePhenotypes"]), 1)
-        self.assertEqual(self.get(query + "&phenotypeId=GeneB__intron1")["genotypePhenotypes"], [])
-        self.assertEqual(self.client.get("/api/v4/" + query.replace("modality=splicing", "modality=invalid")).status_code, 400)
-        import os
-        os.utime(thresholds, ns=(thresholds.stat().st_atime_ns, thresholds.stat().st_mtime_ns + 1000000000))
+        self.assertEqual(len(self.get(query + "&phenotypeId=splicing~GeneA__intron1")["genotypePhenotypes"]), 1)
+        self.assertEqual(self.get(query + "&phenotypeId=splicing~GeneB__intron1")["genotypePhenotypes"], [])
+        self.assertEqual(self.client.get("/api/v5/" + query.replace("modality=splicing", "modality=invalid")).status_code, 400)
+        self.store.hashes["splicing.normalized.threshold.tsv"] = "stale"
         with self.assertLogs(self.app.logger, level="ERROR"):
-            self.assertEqual(self.client.get("/api/v4/" + query).status_code, 503)
+            self.assertEqual(self.client.get("/api/v5/" + query).status_code, 503)
 
     def test_phenotype_inventory_does_not_read_sample_vectors(self):
+        (self.root / "splicing.normalized.db").unlink()
         with patch("api.data_store.zlib.decompress", side_effect=AssertionError("Inventory must not decompress values")):
             result = self.get("phenotypes?geneId=GeneA&tissueId=Brain")
         self.assertEqual(len(result["phenotypes"]), 1)
         phenotype = result["phenotypes"][0]
-        self.assertEqual(phenotype["phenotypeId"], "GeneA")
+        self.assertEqual(phenotype["phenotypeId"], "expression~GeneA")
         self.assertEqual(phenotype["sampleCount"], 5)
         self.assertEqual(phenotype["pValueThreshold"], .001)
         self.assertNotIn("data", phenotype)
         self.assertEqual(result["datasets"][0], {"modality": "expression", "tissueSiteDetailId": "Brain", "status": "ready", "phenotypeCount": 1})
         self.assertTrue(all(d["status"] == "unavailable" for d in result["datasets"][1:]))
-        partial = self.client.get("/api/v4/phenotypes?geneId=GeneA&tissueId=Brain")
+        partial = self.client.get("/api/v5/phenotypes?geneId=GeneA&tissueId=Brain")
         self.assertIn("no-store", partial.headers["Cache-Control"])
-        available = self.client.get("/api/v4/phenotypes?geneId=GeneA&tissueId=Brain&modality=expression")
+        available = self.client.get("/api/v5/phenotypes?geneId=GeneA&tissueId=Brain&modality=expression")
         self.assertNotIn("no-store", available.headers["Cache-Control"])
         empty = self.get("phenotypes?geneId=Empty&tissueId=Brain&modality=expression")
         self.assertEqual(empty["phenotypes"], [])
         self.assertEqual(empty["datasets"][0]["status"], "ready")
         self.assertEqual(empty["datasets"][0]["phenotypeCount"], 0)
-        self.assertEqual(self.client.get("/api/v4/phenotypes?geneId=GeneA&modality=bad").status_code, 400)
+        self.assertEqual(self.client.get("/api/v5/phenotypes?geneId=GeneA&modality=bad").status_code, 400)
 
     def test_missing_and_stale_indexes_fail_without_matrix_fallback(self):
-        query = "/api/v4/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:50"
-        index = phenotype_index_path(self.root, "Brain", "expression")
+        query = "/api/v5/genotypePhenotypes?geneId=GeneA&tissueId=Brain&variantId=chr1:50"
+        index = self.root / "expression.normalized.db"
         index.unlink()
         with self.assertLogs(self.app.logger, level="ERROR"):
             self.assertEqual(self.client.get(query).status_code, 503)
@@ -394,18 +377,18 @@ class APITest(unittest.TestCase):
         expected = self.phenotype(query)["pValue"]
         # Different order must preserve sample-identity alignment.
         self.store.close()
-        self.write("covar/covar.Brain.expression.v4.tsv", [{"ID": "c1", "s5": 0, "s4": -1, "s3": 0, "s2": 1, "s1": 0}])
+        self.write("covar.expression.tsv", [{"ID": "c1", "s5": 0, "s4": -1, "s3": 0, "s2": 1, "s1": 0}])
         self.assertAlmostEqual(self.phenotype(query)["pValue"], expected)
         self.store.close()
-        self.write("covar/covar.Brain.expression.v4.tsv", [{"ID": "c1", "s5": 0, "s4": -1, "s3": 0, "s2": 1, "wrong": 0}])
+        self.write("covar.expression.tsv", [{"ID": "c1", "s5": 0, "s4": -1, "s3": 0, "s2": 1, "wrong": 0}])
         with self.assertLogs(self.app.logger, level="ERROR"):
-            response = self.client.get("/api/v4/" + query)
+            response = self.client.get("/api/v5/" + query)
         self.assertEqual(response.status_code, 503)
         self.assertIn("samples do not match", response.json["error"])
         self.store.close()
-        (self.root / "covar/covar.Brain.expression.v4.tsv").unlink()
+        (self.root / "covar.expression.tsv").unlink()
         with self.assertLogs(self.app.logger, level="ERROR"):
-            self.assertEqual(self.client.get("/api/v4/" + query).status_code, 503)
+            self.assertEqual(self.client.get("/api/v5/" + query).status_code, 503)
 
     def test_pagination_gene_search_and_tissue_filters(self):
         result = self.get("genes?limit=2&offset=1")
@@ -414,7 +397,7 @@ class APITest(unittest.TestCase):
         self.assertEqual(self.get("genes?query=geneb")["pagination"]["total"], 1)
         self.assertEqual(self.get("eqtl?geneId=GeneA&limit=1&offset=1")["eqtl"], [])
         self.assertEqual(len(self.get("topExpressedGene?tissueId=Brain&filterMtGene=true")["topExpressedGene"]), 1)
-        self.assertEqual(self.client.get("/api/v4/xqtl?geneId=GeneA&modality=invalid").status_code, 400)
+        self.assertEqual(self.client.get("/api/v5/xqtl?geneId=GeneA&modality=invalid").status_code, 400)
 
     def test_empty_and_singleton_clustering(self):
         result = self.get("medianGeneExpression?geneId=missing")
@@ -427,74 +410,38 @@ class APITest(unittest.TestCase):
         disabled = self.get("medianGeneExpression?geneId=GeneA,GeneB&cluster=false")
         self.assertEqual(disabled["clusters"]["gene"], "Not enough data")
 
-    def test_index_matches_fallback_and_stale_index_is_not_used(self):
-        fallback = self.store.expression("Brain", "GeneA")
-        source = self.root / "expr/expr.tpm.Brain.v4_rn8.bed.gz"
-        index = phenotype_index_path(self.root, "Brain", "expression", "tpm")
-        self.assertEqual(build_index(source, index, "expression", tissue="Brain", scale="tpm"), 1)
-        self.store.close()
-        with patch("api.data_store.pd.read_csv", side_effect=AssertionError("Index should avoid reading a matrix")):
-            indexed = self.store.expression("Brain", "GeneA")
-        pd.testing.assert_series_equal(indexed, fallback)
-        self.assertIsNone(self.store.expression("Brain", "Empty"))
-        previous = index.read_bytes()
-        bad = self.root / "bad.gz"
-        with gzip.open(bad, "wt") as handle:
-            handle.write("bad\n")
-        with self.assertRaises(ValueError):
-            build_index(bad, index, "expression", tissue="Brain", scale="tpm")
-        self.assertEqual(index.read_bytes(), previous)
-        # An updated source invalidates its index and safely uses the fallback.
-        import os
-        os.utime(source, ns=(source.stat().st_atime_ns, source.stat().st_mtime_ns + 1000000000))
-        pd.testing.assert_series_equal(self.store.expression("Brain", "GeneA"), fallback)
-        self.assertGreater(self.store._expression_bytes, 0)
-
     def test_threaded_cold_metadata_loads_only_once(self):
         from concurrent.futures import ThreadPoolExecutor
-        read = pd.read_csv
-        with patch("api.data_store.pd.read_csv", wraps=read) as mocked:
+        read = pd.read_sql_query
+        with patch("api.data_store.pd.read_sql_query", wraps=read) as mocked:
             with ThreadPoolExecutor(max_workers=4) as pool:
                 frames = list(pool.map(lambda _: self.store.genes, range(8)))
         self.assertEqual(mocked.call_count, 1)
         self.assertTrue(all(frame is frames[0] for frame in frames))
 
-    def test_missing_release_data_is_a_service_error(self):
-        source = self.root / "phenos/phenos.Brain.expression.norm.v4_rn8.bed.gz"
-        source.unlink()
-        with self.assertLogs(self.app.logger, level="ERROR"):
-            response = self.client.get("/api/v4/geneExpression?geneId=GeneA&expressionScale=normalized")
-        self.assertEqual(response.status_code, 503)
-        self.assertIn("error", response.json)
-
-    def test_memory_cache_budget_and_zip_handle_bound(self):
-        tiny = DataStore(self.root, expression_cache_bytes=1, archive_cache_size=1)
-        try:
-            self.assertEqual(len(tiny.expression("Brain", "GeneA")), 5)
-            self.assertFalse(tiny._expression)
-            tiny.significant_associations("GeneA")
-            archive = next(iter(tiny._archives.values()))
-            self.assertEqual(len(tiny._archives), 1)
-            tiny.close()
-            self.assertIsNone(archive.fp)
-        finally:
-            tiny.close()
+    def test_archive_reuse_and_close(self):
+        self.store.significant_associations("GeneA")
+        archive = self.store._zip
+        self.store.significant_associations("GeneA")
+        self.assertIs(self.store._zip, archive)
+        self.store.close()
+        self.assertIsNone(archive.fp)
 
     def test_http_cache_gzip_conditional_requests_and_strict_json(self):
         self.app = create_app({"TESTING": True, "RESPONSE_CACHE_BYTES": 100000}, self.store)
         client = self.app.test_client()
-        first = client.get("/api/v4/gene?geneId=GeneA", headers={"Accept-Encoding": "gzip"})
-        compressed = client.get("/api/v4/metadata", headers={"Accept-Encoding": "gzip"})
+        first = client.get("/api/v5/gene?geneId=GeneA", headers={"Accept-Encoding": "gzip"})
+        compressed = client.get("/api/v5/metadata", headers={"Accept-Encoding": "gzip"})
         self.assertEqual(compressed.headers["Content-Encoding"], "gzip")
         self.assertIn("genomeAssembly", json.loads(gzip.decompress(compressed.data)))
-        identity = client.get("/api/v4/metadata", headers={"Accept-Encoding": "gzip;q=0"})
+        identity = client.get("/api/v5/metadata", headers={"Accept-Encoding": "gzip;q=0"})
         self.assertNotIn("Content-Encoding", identity.headers)
         self.assertEqual(identity.headers["ETag"], compressed.headers["ETag"])
         with patch.object(self.store, "resolve_gene", side_effect=AssertionError("Response must be cached")):
-            cached = client.get("/api/v4/gene?geneId=GeneA")
+            cached = client.get("/api/v5/gene?geneId=GeneA")
             self.assertEqual(cached.status_code, 200)
             self.assertEqual(cached.headers["ETag"], first.headers["ETag"])
-            conditional = client.get("/api/v4/gene?geneId=GeneA", headers={"If-None-Match": first.headers["ETag"]})
+            conditional = client.get("/api/v5/gene?geneId=GeneA", headers={"If-None-Match": first.headers["ETag"]})
             self.assertEqual(conditional.status_code, 304)
             self.assertEqual(conditional.data, b"")
         with self.app.app_context():

@@ -12,12 +12,12 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), { status
 const item = (modality, tissue, phenotypeId) => ({ modality, tissueSiteDetailId: tissue, phenotypeId });
 const inventory = () => ({
   datasets: modes.flatMap((modality) => tissues.map((tissueSiteDetailId) => ({ modality, tissueSiteDetailId, status: "ready" }))),
-  phenotypes: [item("expression", "Brain", "GeneA"), item("expression", "Liver", "GeneA"),
-    item("splicing", "Brain", "GeneA__chr1_10_20_clu_1_+"), item("splicing", "Liver", "GeneA__chr1_30_40_clu_1_+")],
+  phenotypes: [item("expression", "Brain", "expression~GeneA"), item("expression", "Liver", "expression~GeneA"),
+    item("splicing", "Brain", "splicing~GeneA__chr1_10-20_plus"), item("splicing", "Liver", "splicing~GeneA__chr1_30-40_plus")],
 });
 const plots = (params) => ({
-  genotypePhenotypes: [{ phenotypeId: params.get("modality") === "expression" ? "GeneA"
-    : params.get("tissueId") === "Brain" ? "GeneA__chr1_10_20_clu_1_+" : "GeneA__chr1_30_40_clu_1_+",
+  genotypePhenotypes: [{ phenotypeId: params.get("modality") === "expression" ? "expression~GeneA"
+    : params.get("tissueId") === "Brain" ? "splicing~GeneA__chr1_10-20_plus" : "splicing~GeneA__chr1_30-40_plus",
   data: [-2, -1, 0, 1, 2], pValue: .001, associationStatus: "ok" }],
   genotypes: [0, 0, 1, 1, 2], ref: "A", alt: "G", pValueThreshold: .01,
 });
@@ -142,7 +142,7 @@ test("single-pair validation runs before data retrieval", async (t) => {
   await dashboard.search();
   assert.equal(calls, 0);
   assert.match(document.getElementById("xqtlMessage").textContent, /one gene/);
-  assert.equal(phenotypeLabel("GeneA__XM_123.1", "isoforms", "GeneA"), "Transcript XM_123.1");
+  assert.equal(phenotypeLabel("isoforms~GeneA__XM_123.1", "isoforms", "GeneA"), "Transcript XM_123.1");
 });
 
 test("plot requests are limited to three concurrent tissue–modality datasets", async (t) => {
@@ -176,4 +176,9 @@ test("SVG exports retain phenotype identity, genotype counts and median styling"
   assert.match(xml, /GeneA · chr1:10/);
   assert.match(xml, /n = 2/);
   assert.match(xml, /stroke: #f88/);
+});
+
+test("v5 labels preserve feature coordinates and strand", () => {
+  assert.equal(phenotypeLabel("RNA_editing~Mboat7__chr1_74448535", "RNA_editing", "Mboat7"), "Editing site chr1:74448535");
+  assert.equal(phenotypeLabel("intron_retention~A__chr1_10-20_minus_t", "intron_retention", "A"), "Intron chr1:10–20 (−) · t");
 });

@@ -1,4 +1,4 @@
-"""RatGTEx v4 read API.
+"""RatGTEx read API.
 
 Configuration and data preparation: see api/README.md.
 """
@@ -22,15 +22,13 @@ from scipy.cluster.hierarchy import linkage, to_tree
 from werkzeug.exceptions import HTTPException
 
 if __package__:
-    from .data_store import DataStore, SCALES, MODALITIES
+    from .data_store import CatalogUnavailableError, DataStore, SCALES
     from .association import AssociationDataError
-    from .catalog import CatalogUnavailableError
-    from .predictions import MAX_GENES, MAX_RFIDS, MAX_ROWS, PredictionLimitError, PredictionsUnavailableError, extract_predictions
+    from . import predictions as panel
 else:  # Existing gunicorn --chdir api app:api and python api/app.py commands.
-    from data_store import DataStore, SCALES, MODALITIES
+    from data_store import CatalogUnavailableError, DataStore, SCALES
     from association import AssociationDataError
-    from catalog import CatalogUnavailableError
-    from predictions import MAX_GENES, MAX_RFIDS, MAX_ROWS, PredictionLimitError, PredictionsUnavailableError, extract_predictions
+    import predictions as panel
 
 
 class APIError(Exception):
@@ -104,7 +102,7 @@ def format_per_tissue_gene_info(info, store):
         return
     keys = pd.MultiIndex.from_product([[gene["geneId"] for gene in info], store.tissues])
     # Select just this response, in gene and tissue display order.
-    status = store.gene_status
+    status = store.status_for([gene["geneId"] for gene in info])
     if not status.index.is_unique:
         raise APIError("Duplicate gene status records.", 503)
     try:
@@ -173,16 +171,15 @@ def create_app(config=None, store=None):
     app = Flask(__name__)
     app.json = ReleaseJSONProvider(app)
     app.config.from_mapping(
-        DATA_DIR=os.environ.get("RATGTEX_DATA_DIR", str(Path(__file__).resolve().parents[1] / "data/v4")),
-        EXPRESSION_CACHE_BYTES=int(os.environ.get("RATGTEX_EXPRESSION_CACHE_MB", "128")) * 1024**2,
+        DATA_DIR=os.environ.get("RATGTEX_DATA_DIR", str(Path(__file__).resolve().parents[1] / "data" / DataStore.release)),
         RESPONSE_CACHE_BYTES=int(os.environ.get("RATGTEX_RESPONSE_CACHE_MB", "32")) * 1024**2,
         CACHE_SECONDS=300,
-        REFERENCE_DATASET=os.environ.get("RATGTEX_REFERENCE_DATASET"),
         PREDICTION_DIR=os.environ.get("RATGTEX_PREDICTION_DIR"),
     )
     if config:
         app.config.update(config)
-    store = store if store is not None else DataStore(app.config["DATA_DIR"], app.config["EXPRESSION_CACHE_BYTES"])
+    if store is None:
+        store = DataStore(app.config["DATA_DIR"])
     app.extensions["ratgtex_store"] = store
     CORS(app, resources={r"/api/*": {"origins": "*"}}, expose_headers=["ETag"])
 
@@ -246,6 +243,7 @@ def create_app(config=None, store=None):
     def api_error(error):
         return jsonify(error=error.message, status=error.status), error.status
 
+    @app.errorhandler(sqlite3.Error)
     @app.errorhandler(FileNotFoundError)
     def data_unavailable(error):
         app.logger.error("Release file unavailable: %s", error)
@@ -253,7 +251,7 @@ def create_app(config=None, store=None):
 
     @app.errorhandler(AssociationDataError)
     @app.errorhandler(CatalogUnavailableError)
-    @app.errorhandler(PredictionsUnavailableError)
+    @app.errorhandler(panel.PredictionsUnavailableError)
     def prepared_data_unavailable(error):
         app.logger.error("API inputs unavailable: %s", error)
         return jsonify(error=str(error), status=503), 503
@@ -262,15 +260,17 @@ def create_app(config=None, store=None):
     def http_error(error):
         return jsonify(error=error.description, status=error.code), error.code
 
-    def selected_tissues(required=False):
+    def selected_tissues(required=False, available=None):
+        if available is None:
+            available = store.tissues
         # 'tissueId' is the preferred spelling; keep the GTEx name as an alias.
         if "tissueId" in request.args and "tissueSiteDetailId" in request.args:
             raise APIError("Use either tissueId or tissueSiteDetailId, not both.")
         key = "tissueId" if "tissueId" in request.args else "tissueSiteDetailId"
         selected = identifiers(key, 100, required=required)
         if selected is None:
-            return store.tissues
-        unknown = [tissue for tissue in selected if tissue not in store.tissues]
+            return available
+        unknown = [tissue for tissue in selected if tissue not in available]
         if unknown:
             raise APIError("Unknown tissue ID(s): " + ", ".join(unknown))
         return selected
@@ -319,25 +319,33 @@ def create_app(config=None, store=None):
         paginated = "limit" in request.args or "offset" in request.args
         limit = integer("limit", 100, 1, 1000) if paginated else None
         offset = integer("offset", 0, 0, 10**9) if paginated else 0
-        rows, total = store.catalog_records(collection, gene, tissues, modality, limit, offset)
+        options = {}
+        if collection == "xqtl":
+            analysis = parameter("analysis", "cross_modality")
+            if analysis not in store.manifest["analyses"]:
+                raise APIError("Unknown analysis: " + analysis)
+            options["analysis"] = analysis
+        rows, total = store.catalog_records(collection, gene, tissues, modality, limit, offset, **options)
         result = {collection: rows}
         if paginated:
             result["pagination"] = {"total": total, "limit": limit, "offset": offset}
         return jsonify(result)
 
-    @app.get("/api/v4/metadata")
+    @app.get(f"/api/{store.release}/metadata")
     def metadata():
+        limits = dict(geneIds=500, expressionGeneIds=10, variantIds=100, clusterGenes=200, pageSize=1000)
+        limits.update(predictionGeneIds=panel.MAX_GENES, predictionRfids=panel.MAX_RFIDS, predictionRows=panel.MAX_ROWS)
         return jsonify(
-            dataRelease="v4", genomeAssembly="GRCr8", species="Rattus norvegicus",
+            dataRelease=store.release, genomeAssembly="GRCr8", species="Rattus norvegicus",
             tissueIds=store.tissues, genotypeDatasetIds=list(dict.fromkeys(store.datasets.values())),
             coordinateSystems={"variantId": "chromosome:position; position is 1-based",
                                "genesAndExons": "1-based inclusive"},
-            modalities=list(MODALITIES),
+            modalities=list(store.modalities),
             nominalAssociation={"method": "Additive OLS with intercept and modality-specific covariates",
                                 "phenotypeScale": "normalized", "missingGenotypes": "mean imputed for inference only",
                                 "pValueSource": "computed", "covariateScope": "modality",
                                 "multipleTesting": "Precomputed modality-specific gene/group thresholds; no request-time permutations",
-                                "cisWindowBp": 1000000, "minimumMAF": .01, "minimumMAC": 2},
+                                "cisWindowBp": store.mapping["cis_window_bp"], "minimumMAF": store.mapping["min_maf"], "minimumMAC": store.mapping["min_mac"]},
             expressionScales={"tpm": "Unnormalized expression in transcripts per million",
                               "normalized": "Quantile-normalized, inverse-normal transformed expression phenotype; no additional request-time covariate adjustment"},
             terminology={"geneId": "Rat gene symbol/annotation identifier, not an Ensembl identifier",
@@ -347,41 +355,40 @@ def create_app(config=None, store=None):
                          "altAlleleFrequency": "Alternate allele frequency, which may exceed 0.5",
                          "nes": "Nominal regression slope on the normalized phenotype scale",
                          "pValueBeta": "Beta-approximated permutation p-value from the compiled pipeline output"},
-            limits={"geneIds": 500, "expressionGeneIds": 10, "variantIds": 100, "clusterGenes": 200, "pageSize": 1000,
-                    "predictionGeneIds": MAX_GENES, "predictionRfids": MAX_RFIDS, "predictionRows": MAX_ROWS},
-            endpoints=sorted(rule.rule for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/")),
+            limits=limits,
+            endpoints=sorted(rule.rule for rule in app.url_map.iter_rules() if rule.rule.startswith(f"/api/{store.release}/")),
             documentation="/about/api/", openapi="/openapi.yaml",
         )
 
-    @app.get("/api/v4/tissueInfo")
+    @app.get(f"/api/{store.release}/tissueInfo")
     def tissue_info():
         return jsonify(tissueInfo=store.tissue_info)
 
-    @app.get("/api/v4/predictions")
+    @app.get(f"/api/{store.release}/predictions")
     def predictions():
-        genes, missing = selected_genes(MAX_GENES)
-        rfids = identifiers("rfid", MAX_RFIDS)
-        tissues = selected_tissues()
+        genes, missing = selected_genes(panel.MAX_GENES)
+        rfids = identifiers("rfid", panel.MAX_RFIDS)
+        tissues = selected_tissues(available=panel.TISSUES)
         modality = parameter("modality")
-        if modality is not None and modality not in MODALITIES:
+        if modality is not None and modality not in panel.MODALITIES:
             raise APIError("Unknown modality: " + modality)
         root = app.config["PREDICTION_DIR"] or store.root / "api/predictions"
         try:
-            result = extract_predictions(root, genes, rfids, tissues, [modality] if modality else MODALITIES)
-        except PredictionLimitError as error:
+            result = panel.extract_predictions(root, genes, rfids, tissues, [modality] if modality else panel.MODALITIES)
+        except panel.PredictionLimitError as error:
             raise APIError(str(error)) from error
         response = jsonify({**result, "unknownGenes": missing})
         response.cache_control.no_store = True
         return response
 
-    @app.get("/api/v4/gene")
+    @app.get(f"/api/{store.release}/gene")
     def gene():
         genes, missing = selected_genes()
         info = records(store.genes.loc[genes].reset_index())
         format_per_tissue_gene_info(info, store)
         return jsonify(gene=info, notFound=missing)
 
-    @app.get("/api/v4/genes")
+    @app.get(f"/api/{store.release}/genes")
     def genes_directory():
         query = (parameter("query") or "").casefold()
         limit = integer("limit", 100, 1, 1000)
@@ -395,27 +402,27 @@ def create_app(config=None, store=None):
         format_per_tissue_gene_info(info, store)
         return jsonify(gene=info, pagination={"total": len(frame), "limit": limit, "offset": offset})
 
-    @app.get("/api/v4/exon")
+    @app.get(f"/api/{store.release}/exon")
     def exon():
         return catalog_page("exon", one_gene())
 
-    @app.get("/api/v4/eqtl")
+    @app.get(f"/api/{store.release}/eqtl")
     def eqtl():
         gene = one_gene()
         tissues = selected_tissues() if "tissueId" in request.args or "tissueSiteDetailId" in request.args else None
         return catalog_page("eqtl", gene, tissues)
 
-    @app.get("/api/v4/xqtl")
+    @app.get(f"/api/{store.release}/xqtl")
     def xqtl():
         gene = one_gene()
         tissues = selected_tissues() if "tissueId" in request.args or "tissueSiteDetailId" in request.args else None
         modality = parameter("modality")
         if modality is not None:
-            if modality not in MODALITIES:
+            if modality not in store.modalities:
                 raise APIError("Unknown modality: " + modality)
         return catalog_page("xqtl", gene, tissues, modality)
 
-    @app.get("/api/v4/significantCisEqtls")
+    @app.get(f"/api/{store.release}/significantCisEqtls")
     def single_tissue_eqtl():
         frame = store.significant_associations(one_gene())
         if "tissueId" in request.args or "tissueSiteDetailId" in request.args:
@@ -424,7 +431,7 @@ def create_app(config=None, store=None):
                 frame = frame.loc[frame.tissueSiteDetailId.isin(tissues)]
         return page(frame, "significantCisEqtls")
 
-    @app.get("/api/v4/geneExpression")
+    @app.get(f"/api/{store.release}/geneExpression")
     def gene_expression():
         genes, missing = selected_genes(10)
         tissues = selected_tissues()
@@ -436,7 +443,7 @@ def create_app(config=None, store=None):
                 expr = store.expression(tissue, gene, scale)
                 if expr is None:
                     continue
-                info = {"data": expr.to_numpy(), "datasetId": "ratgtex_v4", "genotypeDatasetId": store.datasets[tissue],
+                info = {"data": expr.to_numpy(), "datasetId": "ratgtex_" + store.release, "genotypeDatasetId": store.datasets[tissue],
                         "geneId": gene, "geneSymbol": gene, "tissueSiteDetailId": tissue,
                         "unit": "TPM" if scale == "tpm" else "normalized expression",
                         "expressionScale": scale, "sampleCount": len(expr)}
@@ -445,7 +452,7 @@ def create_app(config=None, store=None):
                 infos.append(info)
         return jsonify(geneExpression=infos, notFound=missing)
 
-    @app.get("/api/v4/expressionSummary")
+    @app.get(f"/api/{store.release}/expressionSummary")
     def expression_summary():
         genes, missing = selected_genes(10)
         tissues = selected_tissues()
@@ -469,7 +476,7 @@ def create_app(config=None, store=None):
                               "zeroCount": int(np.count_nonzero(valid == 0))})
         return jsonify(expressionSummary=infos, notFound=missing)
 
-    @app.get("/api/v4/medianGeneExpression")
+    @app.get(f"/api/{store.release}/medianGeneExpression")
     def median_gene_expression():
         genes, missing = selected_genes()
         tissues = selected_tissues()
@@ -484,7 +491,7 @@ def create_app(config=None, store=None):
         result = frame.reset_index().melt(id_vars="geneId", var_name="tissueSiteDetailId", value_name="median")
         return jsonify(medianGeneExpression=records(result), clusters=clusters, notFound=missing)
 
-    @app.get("/api/v4/topExpressedGene")
+    @app.get(f"/api/{store.release}/topExpressedGene")
     def top_expressed_gene():
         tissue = one_tissue()
         frame = store.top_expression.loc[store.top_expression.tissueSiteDetailId == tissue]
@@ -493,16 +500,16 @@ def create_app(config=None, store=None):
         limit = integer("limit", 50, 1, 50)
         return jsonify(topExpressedGene=records(frame.iloc[:limit].drop(columns="mtGene")))
 
-    @app.get("/api/v4/variant")
+    @app.get(f"/api/{store.release}/variant")
     def variant():
         variants = identifiers("variantId", 100)
         datasets = list(dict.fromkeys(store.datasets.values()))
-        default = app.config["REFERENCE_DATASET"] or ("ratgtex_v4_round11_2" if "ratgtex_v4_round11_2" in datasets else datasets[0])
+        default = datasets[0]
         dataset = parameter("genotypeDatasetId", default)
         if dataset not in datasets:
             raise APIError("Unknown genotypeDatasetId: " + dataset)
         infos, missing = [], []
-        with pysam.VariantFile(store.root / "geno" / f"{dataset}.rn8.vcf.gz", drop_samples=True) as vcf:
+        with pysam.VariantFile(store.vcf_path(dataset), drop_samples=True) as vcf:
             for name in variants:
                 rec = variant_record(name, vcf)
                 if rec is None or not rec.alts or len(rec.alts) != 1:
@@ -513,7 +520,7 @@ def create_app(config=None, store=None):
         return jsonify(variant=infos, notFound=missing)
 
     def variant_genotypes(dataset, variant):
-        with pysam.VariantFile(store.root / "geno" / f"{dataset}.rn8.vcf.gz") as vcf:
+        with pysam.VariantFile(store.vcf_path(dataset)) as vcf:
             rec = variant_record(variant, vcf)
             if rec is None:
                 raise APIError("Variant not found: " + variant, 404)
@@ -523,20 +530,21 @@ def create_app(config=None, store=None):
 
     def cis_statistics(stats, variant, locus):
         chrom, pos = variant.split(":")
-        is_cis = chrom == locus[0] and locus[1] - 1000000 <= int(pos) <= locus[2] + 1000000
+        window = store.mapping["cis_window_bp"]
+        is_cis = chrom == locus[0] and locus[1] - window <= int(pos) <= locus[2] + window
         if not is_cis:
             stats = {**stats, "pValue": None, "slope": None, "slopeSE": None, "associationStatus": "outside_cis_window"}
         return {**stats, "isCis": is_cis}
 
-    @app.get("/api/v4/phenotypes")
+    @app.get(f"/api/{store.release}/phenotypes")
     def phenotype_inventory():
         gene = one_gene()
         tissues = selected_tissues()
         modality = parameter("modality")
-        if modality is not None and modality not in MODALITIES:
+        if modality is not None and modality not in store.modalities:
             raise APIError("Unknown modality: " + modality)
         phenotypes, datasets = [], []
-        for mode in [modality] if modality else MODALITIES:
+        for mode in [modality] if modality else store.modalities:
             for tissue in tissues:
                 dataset = {"modality": mode, "tissueSiteDetailId": tissue}
                 try:
@@ -553,12 +561,12 @@ def create_app(config=None, store=None):
             response.cache_control.no_store = True
         return response
 
-    @app.get("/api/v4/genotypePhenotypes")
+    @app.get(f"/api/{store.release}/genotypePhenotypes")
     def genotype_phenotypes():
         gene, tissue = one_gene(), one_tissue()
         variant = identifiers("variantId", 1)[0]
         modality = parameter("modality", "expression")
-        if modality not in MODALITIES:
+        if modality not in store.modalities:
             raise APIError("Unknown modality: " + modality)
         include_samples = boolean("includeSampleIds")
         selected = identifiers("phenotypeId", 1, required=False)

@@ -24,11 +24,16 @@ const key = (modality, tissue) => `${modality}/${tissue}`;
 export function phenotypeLabel(id, modality, gene) {
   if (modality === "expression") return "Expression level";
   if (modality === "stability") return "RNA stability";
-  const suffix = id.startsWith(`${gene}__`) ? id.slice(gene.length + 2) : id;
+  const prefix = `${modality}~${gene}__`;
+  const suffix = id.startsWith(prefix) ? id.slice(prefix.length) : id;
   if (modality === "isoforms") return `Transcript ${suffix}`;
-  const intron = suffix.match(/^(chr[^_]+)_(\d+)_(\d+)_clu_(\d+)_([+-])$/);
-  if (intron) return `Intron ${intron[1]}:${intron[2]}–${intron[3]} · cluster ${intron[4]} (${intron[5]})`;
-  return suffix.replace(/^grp_(\d+)_(?:upstream|downstream)_/, "Group $1 · ");
+  if (modality === "RNA_editing") return "Editing site " + suffix.replace(/_(\d+)$/, ":$1");
+  const intron = suffix.match(/^(chr.+)_(\d+)-(\d+)_(plus|minus)(?:_(.+))?$/);
+  if (intron) {
+    const [, chrom, start, end, strand, feature] = intron;
+    return `Intron ${chrom}:${start}–${end} (${strand === "plus" ? "+" : "−"})` + (feature ? " · " + feature : "");
+  }
+  return suffix.replace(/^grp(\d+)_/, "Group $1 · ");
 }
 
 async function request(url, signal) {

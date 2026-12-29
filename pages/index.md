@@ -9,39 +9,27 @@ layout: base
 
 This portal provides a multimodal collection of RNA phenotypes (gene expression, alternative splicing, etc.), xQTLs for those phenotypes, and TWAS results for multiple rat tissues. It is managed by the [NIDA Center of Excellence for Genetics, Genomics, and Epigenetics of Substance Use Disorders in Outbred Rats (P30DA060810)](https://ratgenes.org).
 
-#### <span class="badge text-bg-success">Data Release v4</span>
+#### <span class="badge text-bg-success">Data Release v5</span>
 
-The data and visualizations on this site are for the RatGTEx v4 release. The main changes from v3 are:
+RatGTEx v5 covers {{ site.data.release.tissues | size }} tissues and {{ site.data.release.modalities | size }} RNA modalities on GRCr8. This release adds amygdala, heart and ventromedial hypothalamus, plus intron retention and RNA editing. Explore the [xQTL dashboard](/xqtl-dashboard/) or [download the results](/download/).
 
-- Three tissue datasets from one new project have been added: a new brain region, agranular insular cortex (IC), and additional samples for existing brain regions, nucleus accumbens core (NAcc) and posterior ventral tegmental area (pVTA).
-- [Pantry](https://pantry.pejlab.org) is now used to extract RNA phenotypes and perform xQTL mapping, providing data for six RNA modalities, compared to only gene expression levels and alternative splicing in the previous versions.
-- The genome assembly has been updated from `mRatBN7.2` to `GRCr8`.
-
-Data from previous versions are still available from the [Download](/download/) page.
+[Earlier releases](/download/v4/) and [Round 11.2 predictions](/predict/) remain available.
 
 ### Tissues
 
+<div class="table-responsive">
 <table class="table table-sm w-auto">
-    <caption>* = Datasets from multiple studies were combined and analyzed as one larger dataset, with sample sizes of each constituent dataset indicated to the right. Sample sizes reflect the final post-QC datasets.</caption>
-    <thead>
-        <tr><th>Tissue</th><th>Abbreviation</th><th>Samples</th><th>Originating studies</th></tr>
-    </thead>
+    <caption>Sample counts are post-QC. Source datasets for the same tissue were analyzed together.</caption>
+    <thead><tr><th>Tissue</th><th>ID</th><th>Samples</th><th>Source datasets (samples)</th><th>Originating studies</th></tr></thead>
     <tbody>
-        <tr><td>Adipose</td><td>Adipose</td><td>411</td><td><a href="#R01DK106386">R01DK106386</a></td></tr>
-        <tr><td>Agranular insular cortex</td><td>IC</td><td>148</td><td><a href="#P50DA037844-y6-10-proj1">P50DA037844 Y6-10 Project 1</a></td></tr>
-        <tr><td>Basolateral amygdala</td><td>BLA</td><td>189</td><td><a href="#U01DA046077">U01DA046077</a></td></tr>
-        <tr><td>Brain hemisphere</td><td>Brain</td><td>342</td><td><a href="#pilot-twas">Pilot: Creating the dataset for TWAS in HS rats</a></td></tr>
-        <tr><td>Eye</td><td>Eye</td><td>53</td><td><a href="#R01EY021200">R01EY021200</a></td></tr>
-        <tr><td>Infralimbic cortex</td><td>IL</td><td>83</td><td><a href="#P50DA037844-y1-5">P50DA037844 Y1-5</a></td></tr>
-        <tr><td>Lateral habenula</td><td>LHb</td><td>82</td><td><a href="#P50DA037844-y1-5">P50DA037844 Y1-5</a></td></tr>
-        <tr><td>Liver</td><td>Liver</td><td>411</td><td><a href="#R01DK106386">R01DK106386</a></td></tr>
-        <tr><td>Nucleus accumbens core</td><td>NAcc</td><td>570*</td><td><a href="#P50DA037844-y1-5">P50DA037844 Y1-5</a> (77), <a href="#P50DA037844-y6-10-proj1">P50DA037844 Y6-10 Project 1</a> (143), <a href="#P50DA037844-y6-10-proj2">P50DA037844 Y6-10 Project 2</a> (159), <a href="#U01DA046077">U01DA046077</a> (191)</td></tr>
-        <tr><td>Orbitofrontal cortex</td><td>OFC</td><td>82</td><td><a href="#P50DA037844-y1-5">P50DA037844 Y1-5</a></td></tr>
-        <tr><td>Prelimbic cortex</td><td>PL</td><td>404*</td><td><a href="#P50DA037844-y1-5">P50DA037844 Y1-5</a> (82), <a href="#P50DA037844-y6-10-proj2">P50DA037844 Y6-10 Project 2</a> (130), <a href="#U01DA046077">U01DA046077</a> (192)</td></tr>
-        <tr><td>Posterior ventral tegmental area</td><td>pVTA</td><td>293*</td><td><a href="#P50DA037844-y6-10-proj1">P50DA037844 Y6-10 Project 1</a> (141), <a href="#P50DA037844-y6-10-proj2">P50DA037844 Y6-10 Project 2</a> (152)</td></tr>
-        <tr><td>Rostromedial tegmental nucleus</td><td>RMTg</td><td>92</td><td><a href="#U01DA044468">U01DA044468</a></td></tr>
+    {% for t in site.data.release.tissues %}
+        <tr><td>{{ t.name }}</td><td>{{ t.tissue }}</td><td>{{ t.sample_count }}</td>
+        <td>{% for source in t.source_datasets %}{{ source }} ({{ site.data.release.sources[source] }}){% unless forloop.last %}, {% endunless %}{% endfor %}</td>
+        <td>{{ site.data.tissue_studies[t.tissue] | default: "—" }}</td></tr>
+    {% endfor %}
     </tbody>
 </table>
+</div>
 
 ### Data Use
 

@@ -157,11 +157,11 @@ test("gene expression tooltips remain attached to their own chart", async (t) =>
 
 test("expression request URLs distinguish eQTL normalization from gene-page TPM", () => {
   const eqtl = new URL(getGenotypePhenotypesUrl("GeneA", "chr1:10", "Brain"), "https://example.org");
-  assert.equal(eqtl.pathname, "/api/v4/genotypePhenotypes");
+  assert.equal(eqtl.pathname, "/api/v5/genotypePhenotypes");
   assert.equal(eqtl.searchParams.get("modality"), "expression");
   assert.equal(eqtl.searchParams.get("variantId"), "chr1:10");
   const associations = new URL(getGtexUrls().significantCisEqtls + "GeneA", "https://example.org");
-  assert.equal(associations.pathname, "/api/v4/significantCisEqtls");
+  assert.equal(associations.pathname, "/api/v5/significantCisEqtls");
   const geneExpression = new URL(getGtexUrls().geneExp + "GeneA", "https://example.org");
   assert.equal(geneExpression.searchParams.get("expressionScale"), "tpm");
 });
@@ -170,10 +170,10 @@ test("eQTL violin requests and plots inverse-normal transformed sample values", 
   const normalized = [-2, -1, 0, 1, 2];
   t.mock.method(globalThis, "fetch", async (url) => {
     const request = new URL(url, "https://example.org");
-    assert.equal(request.pathname, "/api/v4/genotypePhenotypes");
+    assert.equal(request.pathname, "/api/v5/genotypePhenotypes");
     assert.equal(request.searchParams.get("modality"), "expression");
     return new Response(JSON.stringify({
-      geneId: "GeneA", genotypePhenotypes: [{ phenotypeId: "GeneA", data: normalized, pValue: .01 }], genotypes: [0, 0, 1, 1, 2], ref: "A", alt: "G",
+      geneId: "GeneA", genotypePhenotypes: [{ phenotypeId: "expression~GeneA", data: normalized, pValue: .01 }], genotypes: [0, 0, 1, 1, 2], ref: "A", alt: "G",
       pValue: .01, pValueThreshold: .05, tissueSiteDetailId: "Brain",
     }));
   });

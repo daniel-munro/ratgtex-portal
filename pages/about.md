@@ -33,6 +33,28 @@ The [ratgtex-pipeline](https://github.com/daniel-munro/ratgtex-pipeline) reposit
   - Assembly [GRCr8 RefSeq](https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/036/323/735/GCF_036323735.1_GRCr8/GCF_036323735.1_GRCr8_genomic.fna.gz) (GCA_036323735.1)
   - Annotations: [GRCr8 RefSeq](https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/036/323/735/GCF_036323735.1_GRCr8/GCF_036323735.1_GRCr8_genomic.gtf.gz)
 
+- v5 uses GRCr8 RefSeq (GCF_036323735.1) with annotation release RS_2026_08.
+
+### Working with v5 files
+
+The [download page](/download/) groups files by tissue and modality. For pooled tissues, see the [source dataset counts](/#tissues) and [rat and sample tables](/about/samples/). Genotypes come from Round 11.3. The separate [prediction downloads](/predict/) still use Round 11.2.
+
+#### Phenotypes
+
+Each compressed BED matrix starts with chromosome, start, end and phenotype ID, followed by one column per rat. Use the **unnormalized** matrix for original values (TPM for expression) and the **normalized** matrix for QTL phenotypes. Log₂(read count + 1) is available separately for allelic fold change analysis.
+
+Join the annotation TSV to either matrix by `phenotype_id`. IDs have the form `modality~gene_id` or `modality~gene_id__feature`. The annotation supplies the bare `gene_id` and flags membership in each matrix. BED intervals use zero-based, half-open mapping coordinates. For RNA editing the ID encodes the editing site, while the mapping interval can represent the gene transcription start site.
+
+#### Associations
+
+- `cis_top` gives the strongest association per gene and tissue, including non-significant results. The nominal threshold applies to the indicated analysis.
+- `cis_independent` gives conditionally independent signals and their rank. Both summary tables include a separate cross-modality analysis. The row's `modality` identifies the selected phenotype. Expression summaries include `log2_afc` when available.
+- `cis_significant` and `trans` give variant–phenotype pairs by modality and tissue. Use `pval_nominal`, `slope` and `slope_se` for the nominal test and effect estimate.
+
+Variant positions are one-based. In cis tables, `tss_distance` is variant position minus gene TSS on the plus strand and the reverse on the minus strand. The mapping distances `start_distance` and `end_distance` refer to the phenotype interval.
+
+### Archived v4 documentation
+
 ##### Methods used for v4
 
 - RNA-seq reads mapped using [STAR](https://pubmed.ncbi.nlm.nih.gov/23104886/) 2.7.11b
@@ -49,7 +71,7 @@ The [ratgtex-pipeline](https://github.com/daniel-munro/ratgtex-pipeline) reposit
     - eQTL results in this portal are from the expression-only mapping, and both separate and cross-modality mapping results are available for download
   - [aFC](https://pubmed.ncbi.nlm.nih.gov/29021289/) (allelic fold change) was used to quantify the effect size of cis-eQTLs
 
-### Formats
+### v4 formats
 
 ##### RNA phenotype tables (including gene expression)
 

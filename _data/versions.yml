@@ -82,6 +82,7 @@ v3:
       name: Rostromedial tegmental nucleus
 
 v4:
+  modalities: [expression, isoforms, splicing, alt_TSS, alt_polyA, stability]
   genome: rn8
   tissues:
     - id: Adipose

@@ -10,3 +10,7 @@
   name: Alternative polyA usage
 - id: stability
   name: RNA stability
+- id: intron_retention
+  name: Intron retention
+- id: RNA_editing
+  name: RNA editing

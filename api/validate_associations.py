@@ -1,100 +1,91 @@
-"""Offline validation against modality-specific released lead associations.
+"""Check indexed vectors and group thresholds against released nominal leads."""
 
-Uses streamed source BEDs, so no new indexes or p-value archives are required.
-This is a release check, not a benchmark of production endpoint latency.
-"""
-import argparse
-import csv
-import gzip
+from contextlib import closing
 import json
+import math
 from pathlib import Path
-from time import perf_counter
+import sqlite3
+import zlib
 
 import numpy as np
 import pandas as pd
 import pysam
 
-from .app import genotype, variant_record
-from .data_store import DataStore, MODALITIES
+from .association import CovariateModel
+from .prepare_release import PHENOTYPE_FORMAT
 
 
-def validate(root, tissues, modalities, count, tolerance):
-    store = DataStore(root)
-    reports = []
-    for modality in modalities:
-        summary = pd.read_csv(store.root / "xqtl" / f"top_assoc.{modality}.v4_rn8.tsv", sep="\t",
-                              usecols=["tissue", "gene_id", "phenotype_id", "variant_id", "pval_nominal"])
-        for tissue in tissues:
-            candidates = summary.loc[(summary.tissue == tissue) & (summary.pval_nominal > 0)]
-            # Include strongest and weakest results as well as a fixed random sample.
-            chosen = pd.concat([candidates.nsmallest(2, "pval_nominal"),
-                                candidates.nlargest(2, "pval_nominal"),
-                                candidates.sample(n=min(count, len(candidates)), random_state=7301)])
-            chosen = chosen.drop_duplicates(["phenotype_id", "variant_id"]).head(count)
-            wanted = set(chosen.phenotype_id)
-            vectors = {}
-            source = store.root / "phenos" / f"phenos.{tissue}.{modality}.norm.v4_rn8.bed.gz"
-            with gzip.open(source, "rt", newline="") as handle:
-                reader = csv.reader(handle, delimiter="\t")
-                samples = next(reader)[4:]
-                for row in reader:
-                    if row[3] in wanted:
-                        vectors[row[3]] = np.asarray(row[4:], dtype=float)
-                        if len(vectors) == len(wanted):
-                            break
-            differences, durations, failures = [], [], []
-            with pysam.VariantFile(store.root / "geno" / f"{store.datasets[tissue]}.rn8.vcf.gz") as vcf:
-                for row in chosen.itertuples():
-                    rec = variant_record(row.variant_id, vcf)
-                    if rec is None or row.phenotype_id not in vectors:
-                        failures.append({"phenotypeId": row.phenotype_id, "reason": "missing_input"})
-                        continue
-                    genotypes = pd.Series({s: genotype(rec.samples[s]["GT"]) for s in rec.samples}, dtype=object)
-                    frame = pd.DataFrame([vectors[row.phenotype_id]], columns=samples)
-                    start = perf_counter()
-                    actual = store.nominal_associations(tissue, modality, frame, genotypes)[0]
-                    durations.append(1000 * (perf_counter() - start))
-                    p = actual["pValue"]
-                    difference = abs(np.log10(p) - np.log10(row.pval_nominal)) if p and p > 0 else float("inf")
-                    if np.isfinite(difference):
-                        differences.append(float(difference))
-                    if difference > tolerance:
-                        failures.append({"phenotypeId": row.phenotype_id, "variantId": row.variant_id,
-                                         "expected": row.pval_nominal, "computed": p,
-                                         "status": actual["associationStatus"]})
-            report = {"tissue": tissue, "modality": modality, "tested": len(chosen),
-                      "maxAbsLog10PDelta": max(differences, default=None),
-                      "medianComputeMs": float(np.median(durations)) if durations else None,
-                      "failures": failures}
-            reports.append(report)
-            print(f"{tissue} {modality}: {len(chosen)} tested, {len(failures)} failed, max log10 delta {report['maxAbsLog10PDelta']}", flush=True)
-    store.close()
-    return {"dataRelease": "v4", "covariateScope": "modality", "log10Tolerance": tolerance,
-            "tested": sum(r["tested"] for r in reports),
-            "failures": sum(len(r["failures"]) for r in reports), "results": reports}
+def dosage(record, sample):
+    gt = record.samples[sample]["GT"]
+    if len(gt) != 2 or any(allele not in (0, 1) for allele in gt):
+        return np.nan
+    return sum(gt)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data/v4")
-    parser.add_argument("--tissues", nargs="+")
-    parser.add_argument("--modalities", nargs="+", choices=MODALITIES, default=list(MODALITIES))
-    parser.add_argument("--pairs-per-tissue", type=int, default=12)
-    parser.add_argument("--log10-tolerance", type=float, default=.001)
-    parser.add_argument("--report", type=Path)
-    args = parser.parse_args()
-    if args.pairs_per_tissue < 1 or args.log10_tolerance <= 0:
-        parser.error("Pair count and tolerance must be positive.")
-    store = DataStore(args.data_dir)
-    tissues = args.tissues or store.tissues
-    if set(tissues) - set(store.tissues):
-        parser.error("Unknown tissue ID")
-    report = validate(args.data_dir, tissues, args.modalities, args.pairs_per_tissue, args.log10_tolerance)
-    if args.report:
-        args.report.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    print(f"Total: {report['tested']} tests, {report['failures']} failures")
-    raise SystemExit(bool(report["failures"]))
+def validate_dataset(index, covariates, cohort, vcf, summary, release, tissue, modality,
+                     mapping, count=12, tolerance=.001):
+    if count < 1 or not math.isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("Invalid validation sample size or tolerance")
+    candidates = summary.loc[(summary.tissue == tissue) & (summary.pval_nominal > 0)]
+    if candidates.empty:
+        raise ValueError(f"No positive lead p-values for {tissue} {modality}")
+    chosen = pd.concat([candidates.nsmallest(2, "pval_nominal"),
+                        candidates.nlargest(2, "pval_nominal"),
+                        candidates.sample(n=min(count, len(candidates)), random_state=7301)])
+    chosen = chosen.drop_duplicates(["phenotype_id", "variant_id"]).head(count)
+    model = CovariateModel.from_frame(pd.read_csv(covariates, sep="\t", index_col=0).T)
+    rats = Path(cohort).read_text().splitlines()
+    if len(set(rats)) != len(rats) or not set(model.samples) <= set(rats) <= set(vcf.header.samples):
+        raise ValueError(f"Invalid mapping cohort for {tissue} {modality}")
+    failures, deltas = [], []
+    with closing(sqlite3.connect(Path(index).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        meta = {k: json.loads(v) for k, v in db.execute("SELECT key,value FROM metadata")}
+        if (meta["format"], meta["release"], meta["tissue"], meta["modality"], meta["scale"]) != (
+                PHENOTYPE_FORMAT, release, tissue, modality, "normalized"):
+            raise ValueError(f"Unexpected index metadata in {index}")
+        samples = meta["samples"]
+        if set(samples) != set(model.samples) or len(set(samples)) != len(samples):
+            raise ValueError(f"Covariate samples differ from {index}")
+        order = [samples.index(s) for s in model.samples]
+        for lead in chosen.itertuples():
+            chrom, position = lead.variant_id.split(":")
+            pos = int(position)
+            locus, start, end, blob, threshold = db.execute(
+                """SELECT chromosome, start, end, data, value FROM phenotype JOIN threshold USING(gene_id)
+                   WHERE gene_id=? AND phenotype_id=?""", (lead.gene_id, lead.phenotype_id)).fetchone()
+            if not (threshold == lead.pval_nominal_threshold or
+                    (threshold is None and pd.isna(lead.pval_nominal_threshold))):
+                raise ValueError(f"Incorrect group threshold for {lead.gene_id}")
+            records = [r for r in vcf.fetch(chrom, pos - 1, pos) if r.pos == pos]
+            if len(records) != 1 or records[0].alleles != (lead.ref, lead.alt):
+                raise ValueError(f"Variant absent, ambiguous or allele mismatch: {lead.variant_id}")
+            calls = {s: dosage(records[0], s) for s in rats}
+            called = np.array([g for g in calls.values() if np.isfinite(g)])
+            mac = min(called.sum(), 2 * len(called) - called.sum())
+            window = mapping["cis_window_bp"]
+            if locus != chrom or not start + 1 - window <= pos <= end + window:
+                raise ValueError(f"Lead outside cis window: {lead.variant_id}")
+            if not len(called) or mac < mapping["min_mac"] or mac / (2 * len(called)) < mapping["min_maf"]:
+                raise ValueError(f"Lead below tissue mapping filters: {lead.variant_id}")
+            vector = np.frombuffer(zlib.decompress(blob), dtype="<f8")[order]
+            result = model.test(vector, [calls[s] for s in model.samples])[0]
+            p = result["pValue"]
+            delta = abs(math.log10(p) - math.log10(lead.pval_nominal)) if p and p > 0 else None
+            if delta is not None:
+                deltas.append(delta)
+            if delta is None or delta > tolerance:
+                failures.append(dict(phenotype_id=lead.phenotype_id, variant_id=lead.variant_id,
+                                     expected=lead.pval_nominal, computed=p, status=result["associationStatus"]))
+    return dict(tissue=tissue, modality=modality, tested=len(chosen),
+                max_abs_log10_p_delta=max(deltas, default=None), failures=failures)
 
 
-if __name__ == "__main__":
-    main()
+def validate_modality(indexes, covariates, cohorts, vcf_path, leads, release, tissues,
+                      modality, mapping, count, tolerance):
+    summary = pd.read_csv(leads, sep="\t", float_precision="round_trip",
+                          usecols=["tissue", "phenotype_id", "gene_id", "variant_id", "ref", "alt",
+                                   "pval_nominal_threshold", "pval_nominal"])
+    with pysam.VariantFile(vcf_path) as vcf:
+        return [validate_dataset(index, covar, cohort, vcf, summary, release, tissue, modality,
+                                 mapping, count, tolerance)
+                for tissue, index, covar, cohort in zip(tissues, indexes, covariates, cohorts, strict=True)]

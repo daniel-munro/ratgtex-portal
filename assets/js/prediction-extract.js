@@ -45,7 +45,7 @@
     button.disabled = true;
     status.textContent = "Looking up predictions…";
     try {
-      const response = await fetch(`/api/v4/predictions?${params}`);
+      const response = await fetch(`/api/v5/predictions?${params}`);
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("Prediction lookup is unavailable.");
       }

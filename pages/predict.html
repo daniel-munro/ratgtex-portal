@@ -2,8 +2,9 @@
 permalink: /predict/
 layout: base
 title: Predicted expression
-version: v4
 ---
+
+{% assign modalities = site.data.modalities | where_exp: "mode", "site.data.predictions.modalities contains mode.id" %}
 
 <link
   rel="stylesheet"
@@ -69,7 +70,7 @@ version: v4
       <label for="prediction-tissue" class="form-label">Tissue</label>
       <select id="prediction-tissue" name="tissueId" class="form-select">
         <option value="">All tissues</option>
-        {% for tissue in site.data.versions[page.version].tissues %}
+        {% for tissue in site.data.predictions.tissues %}
         <option value="{{ tissue.id }}">{{ tissue.name }}</option>
         {% endfor %}
       </select>
@@ -78,7 +79,7 @@ version: v4
       <label for="prediction-modality" class="form-label">Modality</label>
       <select id="prediction-modality" name="modality" class="form-select">
         <option value="">All modalities</option>
-        {% for modality in site.data.modalities %}
+        {% for modality in modalities %}
         <option value="{{ modality.id }}">{{ modality.name }}</option>
         {% endfor %}
       </select>
@@ -117,11 +118,10 @@ version: v4
 
 <table class="download-matrix">
   <tbody>
-    {% assign modalities = site.data.modalities %} {% for modality in modalities
-    %}
+    {% for modality in modalities %}
     <tr>
       <td>{{ modality.name }}</td>
-      {% for tissue in site.data.versions[page.version].tissues %}
+      {% for tissue in site.data.predictions.tissues %}
       <td>
         <a
           href="/data/predict/pred-round11_2-{{ tissue.id }}-{{ modality.id }}.tsv.gz"
@@ -176,7 +176,7 @@ version: v4
 <script>
   (async function () {
     const url = "/data/predict/phenotype_stats.tsv.gz";
-    const AUTOCOMPLETE_URL = "/data/v4/autocomplete.v4.json";
+    const AUTOCOMPLETE_URL = "/data/v5/site/autocomplete.json";
     const loadingEl = document.getElementById("loading");
     const errorEl = document.getElementById("error");
     const tableContainer = document.getElementById("table-container");

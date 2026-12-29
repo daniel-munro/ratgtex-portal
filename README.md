@@ -8,7 +8,49 @@ There are also repositories for the RatGTEx [data pipeline](https://github.com/d
 
 ### Using Jekyll to build the site
 
-This site uses [Jekyll](https://jekyllrb.com/) to build the pages for each genome version.
+The checked-in `_data/release.json` contains release metadata, sample counts
+and mash availability. The Liquid templates in `pages/download.html` and
+`pages/about_samples.html` construct download paths. Update these templates
+when filenames change. Integration tests compare the rendered links with
+the release manifest.
+
+To refresh the metadata after building and validating a release,
+run the following from this checkout with the release directory mounted.
+
+```sh
+python scripts/prepare_site.py --data-dir ../ratgtex-server-data/data/v5
+```
+
+`_data/modalities.yml` defines display names and order. The manifest supplies
+current modality IDs through `_data/release.json`. The v4 archive uses the IDs
+in `_data/versions.yml`. The prediction page and API share the separate IDs in
+`_data/predictions.json`. Update those when the published predictions change.
+
+A site build needs the snapshot and the visualization bundles. It does not
+require a copy of the release.
+
+```sh
+npm ci
+npm test
+npm run build
+bundle install
+bundle exec jekyll build
+```
+
+Before deploying, run the integration tests against the matching release and built site.
+
+```sh
+RATGTEX_DATA_DIR=../ratgtex-server-data/data/v5 RATGTEX_SITE_DIR=_site python -m unittest discover -s tests
+```
+
+Serve the manifest's public downloads under `/data/v5/downloads/` and the
+autocomplete file at `/data/v5/site/autocomplete.json`. Keep the manifest
+and API indexes private. Check publication clearance for every tissue,
+including pooled files and genotypes, before publishing. Keep earlier
+bulk downloads for the archive. Forward only `/api/v5/` to Gunicorn.
+Set `RATGTEX_DATA_DIR` to the current release and `RATGTEX_PREDICTION_DIR`
+to the existing Round 11.2 ZIP directory. Include `_data/predictions.json`
+with the API code for the published prediction panel.
 
 ### Using Rollup to bundle the visualization scripts
 
@@ -48,12 +90,12 @@ These tests exercise rendering and interactions with representative data in jsdo
 
 ### API docs
 
-See [api/README.md](api/README.md) for server configuration, expression indexing, API conventions, tests, and suggested next-release HPC changes. The API reads existing release files, uses per-gene phenotype indexes for genotype association queries, and queries exon/independent-association records through a SQLite catalog. Indexes are generated from those files without regenerating the scientific data.
+See [api/README.md](api/README.md) for server configuration, expression indexing, API conventions, tests, and release preparation. The API reads existing release files, uses per-gene phenotype indexes for genotype association queries, and queries exon/independent-association records through a SQLite catalog. Indexes are generated from those files without regenerating the scientific data.
 
 Render the API doc HTML page from openapi.yaml (and add frontmatter specifying page URL):
 
 ```shell
-npx @redocly/cli build-docs openapi.yaml -o pages/about_api.html
+npx @redocly/cli@1 build-docs openapi.yaml -o pages/about_api.html
 python3 - <<'PYDOC'
 from pathlib import Path
 path = Path("pages/about_api.html")

@@ -56,3 +56,5 @@ exclude:
   - src/
   - test.sh
   - tests/
+  - scripts/
+  - api/

@@ -1,9 +1,14 @@
 """Read indexed round 11.2 predictions without converting released scores."""
+import json
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 from zlib import error as CompressionError
 
 
+# The published prediction panel has its own tissue and modality inventory.
+_panel = json.loads((Path(__file__).resolve().parents[1] / "_data/predictions.json").read_text())
+TISSUES = tuple(t["id"] for t in _panel["tissues"])
+MODALITIES = tuple(_panel["modalities"])
 COHORT = "round11_2"
 MAX_GENES = 5
 MAX_RFIDS = 100

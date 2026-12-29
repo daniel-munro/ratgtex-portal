@@ -1,0 +1,480 @@
+---
+permalink: /download/v4/
+title: Download
+layout: base
+version: v4
+---
+
+{% assign version = page.version %} {% assign genome =
+site.data.versions[version].genome %} {% assign tissues =
+site.data.versions[version].tissues %}
+{% assign ids = site.data.versions[version].modalities %}
+{% assign modalities = site.data.modalities | where_exp: "mode", "ids contains mode.id" %}
+
+<p>
+  Download pages: <a href="/download/v1/">v1</a> •
+  <a href="/download/v2/">v2</a> • <a href="/download/v3/">v3</a> • v4 • <a href="/download/">v5</a> •
+  <a href="/download/study-data/">Study data</a>
+</p>
+
+<h1>Download v4 data</h1>
+
+<p>
+  See the <a href="/about/#data-specs">About page</a> for processing, data
+  format, and RatGTEx version number specifications. File names include the
+  version number, and files that include genomic coordinates also include the
+  genome build for clarity, even though only one genome build is used for each
+  version.
+</p>
+
+<p><a href="/predict/">Download RNA phenotype predictions</a></p>
+
+<p><a href="https://twas.ratgtex.org/traits/">Download TWAS results</a></p>
+
+<h2>Gene expression</h2>
+
+<p>
+  <a href="/data/{{ version }}/expr/medianGeneExpression.{{ version }}.tsv.gz">
+    Median TPM per gene per tissue
+  </a>
+  <em style="color: gray">Used for heatmap visualizations</em>
+</p>
+
+<strong>log2(readcount+1)</strong>
+<em style="color: gray">Used to compute allelic fold change</em>
+<p>
+  {% for tissue in tissues %}
+  <a
+    href="/data/{{ version }}/expr/expr.log2.{{ tissue.id }}.{{ version }}_{{ genome }}.bed.gz"
+    title="{{ tissue.name }}"
+  >
+    {{ tissue.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<strong>TPM (transcripts per million)</strong>
+<em style="color: gray">Relative abundance of transcripts</em>
+<p>
+  {% for tissue in tissues %}
+  <a
+    href="/data/{{ version }}/expr/expr.tpm.{{ tissue.id }}.{{ version }}_{{ genome }}.bed.gz"
+    title="{{ tissue.name }}"
+  >
+    {{ tissue.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<br />
+
+<h2>All RNA phenotypes</h2>
+
+<p>
+  The TPM files above are the same as the unnormalized expression files below.
+</p>
+
+<strong>Unnormalized</strong>
+<em style="color: gray">TPM, ratios, etc.</em>
+<table class="download-matrix">
+  <tbody>
+    {% for modality in modalities %}
+    <tr>
+      <td>{{ modality.name }}</td>
+      {% for tissue in tissues %}
+      <td>
+        <a
+          href="/data/{{ version }}/phenos/phenos.{{ tissue.id }}.{{ modality.id }}.unnorm.{{ version }}_{{ genome }}.bed.gz"
+          title="{{ tissue.name }}"
+        >
+          {{ tissue.id }}
+        </a>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<br />
+
+<strong>Normalized</strong>
+<em style="color: gray">Quantile-normalized and inverse-normal-transformed</em>
+<table class="download-matrix">
+  <tbody>
+    {% for modality in modalities %}
+    <tr>
+      <td>{{ modality.name }}</td>
+      {% for tissue in tissues %}
+      <td>
+        <a
+          href="/data/{{ version }}/phenos/phenos.{{ tissue.id }}.{{ modality.id }}.norm.{{ version }}_{{ genome }}.bed.gz"
+          title="{{ tissue.name }}"
+        >
+          {{ tissue.id }}
+        </a>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<br />
+
+<h2>eQTLs</h2>
+
+<p>
+  <strong>
+    <a
+      href="/data/{{ version }}/eqtl/eqtls_indep.{{ version }}_{{ genome }}.tsv"
+    >
+      Conditionally independent cis-eQTLs
+    </a>
+  </strong>
+  <br />
+  A table of cis-eQTLs from all tissues.
+</p>
+
+<p>
+  <strong>
+    <a href="/data/{{ version }}/eqtl/top_assoc.{{ version }}_{{ genome }}.tsv">
+      Top association per gene
+    </a>
+  </strong>
+  <br />
+  A table of the strongest variant-gene association per gene per tissue, even if
+  not significant. A q-value threshold of 0.05 was used to determine significant
+  eQTLs.
+</p>
+
+<p>
+  <strong>
+    <a
+      href="/data/{{ version }}/mash/mash_tissue_gene_leads.expression.{{ version }}_{{ genome }}.tsv.gz"
+    >
+      Cross-tissue mash eQTL results
+    </a>
+  </strong>
+  <br />
+  A table of the lead variant per gene per tissue after multivariate adaptive
+  shrinkage (mash), which shares information across tissues. Includes original
+  effect estimates and standard errors, nominal p-values, posterior effect
+  estimates and standard deviations, local false sign rates (lfsr), and local
+  false discovery rates (lfdr). Lead variants are selected by lowest lfsr; the
+  significant column indicates lfsr &le; 0.05.
+</p>
+
+<strong>trans-eQTLs</strong>
+<br />
+All SNP-gene associations genome-wide with TSS distance &gt; 5 Mb and with an
+arbitrary cutoff of p &lt; 1e-5. No significance testing was performed.
+<p>
+  {% for tissue in tissues %}
+  <a
+    href="/data/{{ version }}/xqtl/trans_qtl_pairs.{{ tissue.id }}.expression.{{ version }}_{{ genome }}.txt.gz"
+    title="{{ tissue.name }}"
+  >
+    {{ tissue.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<br />
+
+<h2>All xQTLs</h2>
+
+<p>
+  <strong>Conditionally independent cis-xQTLs for all tissues</strong>
+  <br />
+  <a
+    href="/data/{{ version }}/xqtl/xqtls_indep.cross_modality.{{ version }}_{{ genome }}.tsv"
+  >
+    Cross-modality mapped</a
+  >
+  <em style="color: gray">
+    (conditionally independent across modalities per gene per tissue)
+  </em>
+  <br />
+  Each modality mapped separately: {% for modality in modalities %}
+  <a
+    href="/data/{{ version }}/xqtl/xqtls_indep.{{ modality.id }}.{{ version }}_{{ genome }}.tsv"
+    title="{{ modality.name }}"
+  >
+    {{ modality.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<strong>All significant cis-xQTL variant-phenotype pairs</strong>
+<table class="download-matrix">
+  <tbody>
+    {% for modality in modalities %}
+    <tr>
+      <td>{{ modality.name }}</td>
+      {% for tissue in tissues %}
+      <td>
+        <a
+          href="/data/{{ version }}/xqtl/cis_qtl_signif.{{ tissue.id }}.{{ modality.id }}.{{ version }}_{{ genome }}.txt.gz"
+          title="{{ tissue.name }}"
+        >
+          {{ tissue.id }}
+        </a>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<br />
+
+<p>
+  <strong>Top association per gene for all tissues</strong>
+  <br />
+  A table of the strongest variant-gene association per gene per tissue, even if
+  not significant. A q-value threshold of 0.05 was used to determine significant
+  xQTLs.
+  <br />
+  <a
+    href="/data/{{ version }}/xqtl/top_assoc.cross_modality.{{ version }}_{{ genome }}.tsv"
+  >
+    Cross-modality mapped
+  </a>
+  <br />
+  Each modality mapped separately: {% for modality in modalities %}
+  <a
+    href="/data/{{ version }}/xqtl/top_assoc.{{ modality.id }}.{{ version }}_{{ genome }}.tsv"
+    title="{{ modality.name }}"
+  >
+    {{ modality.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<br />
+
+<h2>Other info</h2>
+
+<p><a href="/data/{{ version }}/gene.{{ version }}.tsv">Gene info</a></p>
+
+<p>
+  <a href="/data/{{ version }}/geno/ratgtex_v4_round11_2.{{ genome }}.vcf.gz">
+    Genotypes
+  </a>
+</p>
+
+<p>
+  <a href="/data/{{ version }}/ref/RatGTEx_rats.{{ version }}.tsv"
+    >Rat info (all tissues)</a
+  >
+</p>
+
+<p>
+  <a href="/data/{{ version }}/ref/RatGTEx_samples.{{ version }}.tsv">
+    Sample info (all tissues)
+  </a>
+</p>
+
+<strong>Rat IDs</strong>
+<em style="color: gray">
+  The final QC-filtered sample sets used for eQTL mapping
+</em>
+<br />
+<p>
+  {% for tissue in tissues %}
+  <a
+    href="/data/{{ version }}/rat_ids/rat_ids.{{ tissue.id }}.{{ version }}.txt"
+    title="{{ tissue.name }}"
+  >
+    {{ tissue.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<strong>RNA-Seq FASTQ file lists</strong>
+<em style="color: gray">with corresponding rat IDs</em>
+<br />
+Each line includes one FASTQ path for single-end reads, or two FASTQ paths for
+paired-end reads, followed by the rat ID. FASTQ maps can include a mix of
+single-end and paired-end rows. These files may include mappings to samples that
+were filtered out during QC, so use the rat ID lists above to get the final
+sample sets.
+<br />
+<p>
+  {% for tissue in tissues %}
+  <a
+    href="/data/{{ version }}/fastq_map/fastq_map.{{ tissue.id }}.{{ version }}.txt"
+    title="{{ tissue.name }}"
+  >
+    {{ tissue.id }}
+  </a>
+  {% unless forloop.last %} • {% endunless %} {% endfor %}
+</p>
+
+<strong>Covariates</strong>
+<em style="color: gray">used for xQTL mapping</em>
+<table class="download-matrix">
+  <tbody>
+    {% for modality in modalities %}
+    <tr>
+      <td>{{ modality.name }}</td>
+      {% for tissue in tissues %}
+      <td>
+        <a
+          href="/data/{{ version }}/covar/covar.{{ tissue.id }}.{{ modality.id }}.{{ version }}.tsv"
+          title="{{ tissue.name }}"
+        >
+          {{ tissue.id }}
+        </a>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<br />
+
+<h2>API</h2>
+
+<p>
+  Different types of data used for visualizations, including expression, eQTLs,
+  and reference annotations, can be accessed via API. See the
+  <a href="/about/api/">API documentation</a> for details.
+</p>
+
+<br />
+
+<h2 id="raw">Raw data</h2>
+
+<h4>RNA-seq reads</h4>
+
+<p>
+  RNA-seq reads from each originating study are available in NCBI's Sequence
+  Read Archive (SRA) and can be accessed from the following GEO accessions. Some
+  of these are SuperSeries accessions that group multiple tissue datasets, each
+  of which has its own Series accession that can be found in the SuperSeries
+  entry. Accessions marked private are inaccessible until their originating
+  study is published.
+</p>
+
+<p>
+  <strong>Warning:</strong> Sample QC, including relabeling swapped sample IDs,
+  was performed for each data release to ensure consistency with new genotype
+  data. When possible, we marked samples that were removed or relabeled in the
+  GEO metadata, but this may not match the latest version exactly. If using
+  these RNA-seq data alongside genotypes, we recommend testing for genetic
+  variant concordance between RNA-seq and genotypes for correct sample matching.
+</p>
+
+<table class="download-matrix">
+  <thead>
+    <tr>
+      <th>Tissues</th>
+      <th>GEO accession</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="/#P50DA037844-y1-5">IL, LHb, NAcc1, OFC, PL1</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE173141">
+          GSE173141
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01DK106386">Adipose</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196572">
+          GSE196572
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01DK106386">Liver</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE200453">
+          GSE200453
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01EY021200">Eye</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE201236">
+          GSE201236
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#pilot-twas">Brain</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE319591">
+          GSE319591
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#U01DA046077">BLA, NAcc2, PL2</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325289">
+          GSE325289</a
+        >
+        <span style="color: gray"> (private)</span>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#P50DA037844-y6-10-proj2">NAcc3, PL3, pVTA1</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325483">
+          GSE325483
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#P50DA037844-y6-10-proj1">IC, NAcc4, pVTA2</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325599">
+          GSE325599</a
+        >
+        <span style="color: gray"> (private)</span>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#U01DA044468">RMTg</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325609">
+          GSE325609
+        </a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<br />
+
+<h4>DNA sequencing reads</h4>
+
+<p>
+  NCBI BioProject <a href="https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1022514">PRJNA1022514</a>
+  contains raw reads from low-coverage whole-genome sequencing and double-digest
+  genotyping-by-sequencing (ddGBS) for most RatGTEx v4 rats. This deposit
+  excludes the Adipose/Liver cohort. Higher-coverage Illumina short reads and
+  PacBio HiFi long reads for the IL/LHb/NAcc1/OFC/PL1 cohort are available in
+  <a href="https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1076141">PRJNA1076141</a>.
+</p>
+
+<p>
+  To find runs in PRJNA1022514, download the
+  <a href="https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo?acc=PRJNA1022514">SRA RunInfo CSV</a>
+  and find rows where <code>SampleName</code> ends with an underscore followed by
+  the rat ID. The <code>Run</code> column lists the matching SRR accessions.
+</p>
+
+<br />
+
+<h2 id="studies"><a href="/download/study-data/">Original study data</a></h2>
+
+<p>Archives of the data files used in the originating studies.</p>

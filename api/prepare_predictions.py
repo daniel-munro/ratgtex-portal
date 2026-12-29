@@ -7,8 +7,8 @@ from pathlib import Path
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .data_store import DataStore, MODALITIES
-from .predictions import COHORT, RFID_MEMBER, archive_path, gene_member
+from .data_store import DataStore
+from .predictions import TISSUES, MODALITIES, COHORT, RFID_MEMBER, archive_path, gene_member
 
 
 def build_index(source, destination):
@@ -57,23 +57,18 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, default=repo / "data/predict")
-    parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("RATGTEX_DATA_DIR", repo / "data/v4")),
-                        help="v4 release directory containing tissue_info.v4.tsv")
-    parser.add_argument("--output-dir", type=Path, default=os.environ.get("RATGTEX_PREDICTION_DIR"))
-    parser.add_argument("--tissues", nargs="+")
+    release = Path(os.environ.get("RATGTEX_DATA_DIR", repo / "data" / DataStore.release))
+    parser.add_argument("--output-dir", type=Path,
+                        default=os.environ.get("RATGTEX_PREDICTION_DIR", release / "api/predictions"))
+    parser.add_argument("--tissues", nargs="+", choices=TISSUES)
     parser.add_argument("--modalities", nargs="+", choices=MODALITIES)
     parser.add_argument("--allow-partial", action="store_true", help="Skip missing source files for a pilot build")
     args = parser.parse_args()
-    tissues = DataStore(args.data_dir).tissues
-    for tissue in args.tissues or tissues:
-        if tissue not in tissues:
-            parser.error(f"Unknown tissue: {tissue}")
-    output_dir = args.output_dir or args.data_dir / "api/predictions"
     inputs, missing = [], []
-    for tissue, modality in product(args.tissues or tissues, args.modalities or MODALITIES):
+    for tissue, modality in product(args.tissues or TISSUES, args.modalities or MODALITIES):
         source = args.source_dir / f"pred-{COHORT}-{tissue}-{modality}.tsv.gz"
         if source.is_file():
-            inputs.append((source, archive_path(output_dir, tissue, modality)))
+            inputs.append((source, archive_path(args.output_dir, tissue, modality)))
         else:
             missing.append(source.name)
     if missing and not args.allow_partial:
