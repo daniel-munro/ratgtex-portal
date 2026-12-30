@@ -37,7 +37,7 @@ The [ratgtex-pipeline](https://github.com/daniel-munro/ratgtex-pipeline) reposit
 
 ### Working with v5 files
 
-The [download page](/download/) groups files by tissue and modality. For pooled tissues, see the [source dataset counts](/#tissues) and [rat and sample tables](/about/samples/). Genotypes come from Round 11.3. The separate [prediction downloads](/predict/) still use Round 11.2.
+The [download page](/download/) groups files by tissue and modality. For pooled tissues, see the [source dataset counts](/#tissues) and [rat and sample tables](/about/samples/). Genotypes come from Round 11.3. The [prediction downloads](/predict/) apply RatGTEx {{ site.data.predictions.models }} models to all {{ site.data.predictions.rat_count }} rats in Round {{ site.data.predictions.round }}.
 
 #### Phenotypes
 

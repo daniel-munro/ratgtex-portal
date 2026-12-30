@@ -8,7 +8,7 @@ import re
 import unittest
 
 from api.app import create_app
-from api.predictions import MODALITIES, TISSUES
+from api.predictions import COHORT
 from scripts.prepare_site import prepare
 
 
@@ -100,8 +100,9 @@ class V5Tests(unittest.TestCase):
         self.assertCountEqual(re.findall(r'name="modality" value="([^"]+)"', dashboard),
                               self.manifest["modalities"])
         predictions = (site / "predict/index.html").read_text()
-        files = re.findall(r'href="/data/predict/pred-[^-]+-([^-]+)-([^.]+)[.]tsv[.]gz"', predictions)
-        self.assertCountEqual(files, [(t, m) for t in TISSUES for m in MODALITIES])
+        files = re.findall(r'href="/data/predict/pred-([^-]+)-([^-]+)-([^.]+)[.]tsv[.]gz"', predictions)
+        self.assertCountEqual(files, [(COHORT, t["tissue"], m) for t in self.manifest["tissues"]
+                                      for m in self.manifest["modalities"]])
         archive = (site / "download/v4/index.html").read_text()
         modes = re.findall(r'/xqtl/xqtls_indep[.]([^.]+)[.]v4_', archive)
         self.assertCountEqual(modes, ["expression", "isoforms", "splicing", "alt_TSS",

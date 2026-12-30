@@ -10,6 +10,9 @@ def prepare(root):
     manifest = json.loads((root / "manifest.json").read_text())
     if manifest["release"] != "v5" or manifest["schema_version"] != 1:
         raise ValueError("Expected a v5 release manifest")
+    predictions = json.loads((Path(__file__).resolve().parents[1] / "_data/predictions.json").read_text())
+    if predictions["models"] != manifest["release"]:
+        raise ValueError("Prediction models do not match the site release")
     samples, = (item["path"] for item in manifest["files"] if item["kind"] == "samples")
     with (root / samples).open() as stream:
         counts = Counter(row["source_dataset"] for row in csv.DictReader(stream, delimiter="\t"))

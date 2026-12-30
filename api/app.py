@@ -180,6 +180,7 @@ def create_app(config=None, store=None):
         app.config.update(config)
     if store is None:
         store = DataStore(app.config["DATA_DIR"])
+    panel.validate_models(store.release)
     app.extensions["ratgtex_store"] = store
     CORS(app, resources={r"/api/*": {"origins": "*"}}, expose_headers=["ETag"])
 
@@ -260,9 +261,8 @@ def create_app(config=None, store=None):
     def http_error(error):
         return jsonify(error=error.description, status=error.code), error.code
 
-    def selected_tissues(required=False, available=None):
-        if available is None:
-            available = store.tissues
+    def selected_tissues(required=False):
+        available = store.tissues
         # 'tissueId' is the preferred spelling; keep the GTEx name as an alias.
         if "tissueId" in request.args and "tissueSiteDetailId" in request.args:
             raise APIError("Use either tissueId or tissueSiteDetailId, not both.")
@@ -368,13 +368,13 @@ def create_app(config=None, store=None):
     def predictions():
         genes, missing = selected_genes(panel.MAX_GENES)
         rfids = identifiers("rfid", panel.MAX_RFIDS)
-        tissues = selected_tissues(available=panel.TISSUES)
+        tissues = selected_tissues()
         modality = parameter("modality")
-        if modality is not None and modality not in panel.MODALITIES:
+        if modality is not None and modality not in store.modalities:
             raise APIError("Unknown modality: " + modality)
         root = app.config["PREDICTION_DIR"] or store.root / "api/predictions"
         try:
-            result = panel.extract_predictions(root, genes, rfids, tissues, [modality] if modality else panel.MODALITIES)
+            result = panel.extract_predictions(root, genes, rfids, tissues, [modality] if modality else store.modalities)
         except panel.PredictionLimitError as error:
             raise APIError(str(error)) from error
         response = jsonify({**result, "unknownGenes": missing})

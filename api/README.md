@@ -76,13 +76,16 @@ Responses include `pValueSource=computed`, `covariateScope=modality`, associatio
 
 ### Prediction subsets
 
-The current API uses the published Round 11.2 inventory in
-`_data/predictions.json` for both extraction and bulk downloads. Gene
-resolution uses the current gene catalog. Point `RATGTEX_PREDICTION_DIR`
-at existing ZIP files to reuse them without a rebuild.
+Prediction extraction uses the release manifest's tissues and modalities
+and the current gene catalog. Bulk downloads and the standalone index builder
+use the corresponding site snapshot in `_data/release.json`. The model version
+in `_data/predictions.json` must match the release. Point `RATGTEX_PREDICTION_DIR`
+at the matching panel's ZIP directory. The v5 models use Round 11.3 and
+return canonical phenotype IDs such as `expression~Dab2ip`. The extraction
+request takes bare gene IDs. Deploy the inventory, downloads and ZIPs together.
 
 `/predictions?geneId=Ifnlr1,Dab2ip&rfid=12345,67890&tissueId=Brain&modality=expression`
-queries the published Round 11.2 scores. Omit either filter for all tissues or
+queries the published scores. Omit either filter for all tissues or
 modalities. The response includes one row per gene, tissue, modality and phenotype.
 Scores are strings to preserve the released text exactly. Vectors align to
 `rfids` in request order, with nulls for RFIDs absent from that dataset. The
@@ -91,21 +94,22 @@ datasets, unmatched RFIDs and unavailable tissue/modality combinations. It retur
 503 if none of the requested combinations is indexed. Requests are limited to
 five genes, 100 RFIDs and 2,000 output rows. Prediction responses use `no-store`.
 
-Build the indexes on the VPS or on a machine with the prediction downloads.
+The `predictions` target in ratgtex-server-data builds and validates the ZIPs.
+To rebuild individual indexes directly, use the matching prediction downloads.
 Run from the repository root with the API's Python environment:
 
 ```sh
 # Pilot on the laptop, using the default data/predict inputs
 python -m api.prepare_predictions --tissues Eye
 
-# Full build on the VPS. The source directory contains the 78 published TSV.gz files.
+# Full build on the VPS. The source directory contains the published TSV.gz files.
 python -m api.prepare_predictions --source-dir /path/to/prediction-downloads \
   --output-dir /mnt/blockstorage/ratgtex-predictions
 ```
 
 The default destination is `data/v5/api/predictions` (under `RATGTEX_DATA_DIR`
 when set). `--tissues` and `--modalities` select inputs for a pilot or a targeted
-rebuild. `--allow-partial` skips missing files. The builder streams and stages
+rebuild. The builder streams and stages
 one uncompressed input at a time to collect each gene's rows, then replaces
 that tissue/modality ZIP atomically. Allow temporary space for the largest
 uncompressed matrix plus its ZIP, in addition to any existing indexes. Keep
@@ -124,7 +128,7 @@ later, update the environment variable and restart the API.
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
 | `RATGTEX_DATA_DIR` | Repository `data/v5` | v5 release directory |
-| `RATGTEX_PREDICTION_DIR` | `api/predictions` under the current release directory | Round 11.2 per-gene ZIP indexes |
+| `RATGTEX_PREDICTION_DIR` | `api/predictions` under the current release directory | Active per-gene ZIP indexes |
 | `RATGTEX_RESPONSE_CACHE_MB` | `32` | Serialized response cache budget per worker, in MiB; `0` disables it |
 
 Successful JSON responses are cached for five minutes within a byte budget and a 256-entry limit. Responses support weak ETags, conditional GET/HEAD and negotiated gzip. Errors are not cached. Gene and tissue reference tables load lazily under a lock; exon and independent-association records are queried from the catalog. Each catalog connection uses a 2 MiB SQLite page-cache budget. VCF handles and SQLite connections are request-local and closed after use. ZIP handles used for significant-association lookups are bounded and closed on eviction. Workers have independent caches that assume immutable release files; restart them after data updates. Measure memory before increasing worker count.

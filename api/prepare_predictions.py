@@ -1,6 +1,7 @@
-"""Build per-tissue and modality ZIP indexes from round 11.2 prediction downloads."""
+"""Build per-tissue and modality ZIP indexes from RNA prediction downloads."""
 import argparse
 import gzip
+import json
 from itertools import product
 import os
 from pathlib import Path
@@ -8,10 +9,10 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .data_store import DataStore
-from .predictions import TISSUES, MODALITIES, COHORT, RFID_MEMBER, archive_path, gene_member
+from .predictions import COHORT, RFID_MEMBER, archive_path, gene_member, validate_models
 
 
-def build_index(source, destination):
+def build_index(source, destination, *, modality, inventory=None):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".prediction-", delete=False) as temporary:
@@ -35,7 +36,10 @@ def build_index(source, destination):
             # only this matrix on disk, preserving the original score strings.
             for number, line in enumerate(handle, start=2):
                 phenotype = line.partition(b"\t")[0]
-                gene = phenotype.partition(b"__")[0].decode()
+                prefix, sep, identifier = phenotype.decode().partition("~")
+                if not sep or prefix != modality:
+                    raise ValueError(f"Invalid {modality} ID at row {number}")
+                gene = identifier.partition("__")[0]
                 if not gene or line.count(b"\t") != len(rfids) or phenotype in phenotypes:
                     raise ValueError(f"{source}: invalid width, empty gene or duplicate phenotype at row {number}")
                 phenotypes.add(phenotype)
@@ -48,6 +52,8 @@ def build_index(source, destination):
                         member.write(spool.readline())
         staged.chmod(0o644)
         staged.replace(destination)
+        if inventory is not None:
+            Path(inventory).write_bytes(b"".join(pid + b"\n" for pid in sorted(phenotypes)))
         return len(phenotypes)
     finally:
         staged.unlink(missing_ok=True)
@@ -55,30 +61,22 @@ def build_index(source, destination):
 
 def main():
     repo = Path(__file__).resolve().parents[1]
+    inventory = json.loads((repo / "_data/release.json").read_text())
+    validate_models(inventory["version"])
+    tissues = [row["tissue"] for row in inventory["tissues"]]
+    modalities = inventory["modalities"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, default=repo / "data/predict")
     release = Path(os.environ.get("RATGTEX_DATA_DIR", repo / "data" / DataStore.release))
     parser.add_argument("--output-dir", type=Path,
                         default=os.environ.get("RATGTEX_PREDICTION_DIR", release / "api/predictions"))
-    parser.add_argument("--tissues", nargs="+", choices=TISSUES)
-    parser.add_argument("--modalities", nargs="+", choices=MODALITIES)
-    parser.add_argument("--allow-partial", action="store_true", help="Skip missing source files for a pilot build")
+    parser.add_argument("--tissues", nargs="+", choices=tissues)
+    parser.add_argument("--modalities", nargs="+", choices=modalities)
     args = parser.parse_args()
-    inputs, missing = [], []
-    for tissue, modality in product(args.tissues or TISSUES, args.modalities or MODALITIES):
+    for tissue, modality in product(args.tissues or tissues, args.modalities or modalities):
         source = args.source_dir / f"pred-{COHORT}-{tissue}-{modality}.tsv.gz"
-        if source.is_file():
-            inputs.append((source, archive_path(args.output_dir, tissue, modality)))
-        else:
-            missing.append(source.name)
-    if missing and not args.allow_partial:
-        parser.error("Missing prediction files: " + ", ".join(missing))
-    if not inputs:
-        parser.error("No matching prediction files found.")
-    if missing:
-        print(f"Skipping {len(missing)} missing prediction files.", flush=True)
-    for source, destination in inputs:
-        count = build_index(source, destination)
+        destination = archive_path(args.output_dir, tissue, modality)
+        count = build_index(source, destination, modality=modality)
         print(f"{destination}: {count:,} rows, {destination.stat().st_size:,} bytes", flush=True)
 
 

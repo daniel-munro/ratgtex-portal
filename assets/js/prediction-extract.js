@@ -20,7 +20,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "ratgtex-predictions-round11_2.tsv";
+    link.download = `ratgtex-predictions-${result.cohort}.tsv`;
     document.body.append(link);
     link.click();
     link.remove();

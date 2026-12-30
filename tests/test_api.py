@@ -16,7 +16,7 @@ from api import prepare_release
 from api.data_store import DataStore
 from api.prepare_release import build_catalog, build_phenotypes, sha256
 from api.prepare_predictions import build_index as build_prediction_index
-from api.predictions import archive_path
+from api.predictions import COHORT, archive_path
 
 
 class APITest(unittest.TestCase):
@@ -191,18 +191,26 @@ class APITest(unittest.TestCase):
         for path in ["dyneqtl", "genotypeExpression", "singleTissueEqtl"]:
             self.assertEqual(self.client.get("/api/v5/" + path).status_code, 404)
 
+    def test_reject_mismatched_prediction_models(self):
+        with patch("api.predictions.MODELS", "other"):
+            with self.assertRaisesRegex(ValueError, "Prediction models"):
+                create_app(store=self.store)
+
     def test_predictions_preserve_scores_and_align_rfids_across_modalities(self):
         output = self.root / "blockstorage"
         self.app.config["PREDICTION_DIR"] = output
         source = self.root / "source.tsv.gz"
         for modality, contents in [
-            ("expression", "phenotype_id\t002\t001\nGeneA\t0.012345678\t-0.30000000\n"),
-            ("stability", "phenotype_id\t001\t003\nGeneA\t1.00e-08\t2.3\n"),
-            ("isoforms", "phenotype_id\t003\t002\nGeneA__1\t1.0\t2.0\nGeneB__1\t3.0\t4.0\nGeneA__2\t5.0\t6.0\n"),
+            ("expression", "phenotype_id\t002\t001\nexpression~GeneA\t0.012345678\t-0.30000000\n"),
+            ("splicing", "phenotype_id\t003\t002\nsplicing~GeneA__1\t1.0\t2.0\nsplicing~GeneB__1\t3.0\t4.0\nsplicing~GeneA__2\t5.0\t6.0\n"),
         ]:
+            if modality == "splicing":
+                response = self.client.get("/api/v5/predictions?geneId=GeneA&rfid=001&modality=splicing")
+                self.assertEqual(response.status_code, 503)
             with gzip.open(source, "wt") as handle:
                 handle.write(contents)
-            build_prediction_index(source, archive_path(output, "Brain", modality))
+            build_prediction_index(source, archive_path(output, "Brain", modality),
+                                   modality=modality)
 
         response = self.client.get("/api/v5/predictions?geneId=genea,Empty,unknown&rfid=001,002,003,999&tissueId=Brain")
         self.assertEqual(response.status_code, 200, response.json)
@@ -212,18 +220,18 @@ class APITest(unittest.TestCase):
         self.assertEqual(result["unmatchedRfids"], ["999"])
         self.assertEqual(result["unknownGenes"], ["unknown"])
         self.assertEqual(result["genesWithoutPredictions"], ["Empty"])
-        self.assertEqual(len(result["unavailableDatasets"]), 3)
+        self.assertEqual(result["cohort"], COHORT)
+        self.assertEqual(result["unavailableDatasets"], [])
         self.assertEqual(
             [(row["modality"], row["phenotypeId"], row["values"]) for row in result["predictions"]],
             [
-                ("expression", "GeneA", ["-0.30000000", "0.012345678", None, None]),
-                ("isoforms", "GeneA__1", [None, "2.0", "1.0", None]),
-                ("isoforms", "GeneA__2", [None, "6.0", "5.0", None]),
-                ("stability", "GeneA", ["1.00e-08", None, "2.3", None]),
+                ("expression", "expression~GeneA", ["-0.30000000", "0.012345678", None, None]),
+                ("splicing", "splicing~GeneA__1", [None, "2.0", "1.0", None]),
+                ("splicing", "splicing~GeneA__2", [None, "6.0", "5.0", None]),
             ],
         )
         self.assertEqual(
-            self.client.get("/api/v5/predictions?geneId=GeneA&rfid=001&modality=splicing").status_code, 503
+            self.client.get("/api/v5/predictions?geneId=GeneA&rfid=001&modality=isoforms").status_code, 400
         )
 
     def test_parameter_errors_are_json_and_not_cached(self):

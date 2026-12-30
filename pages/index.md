@@ -13,7 +13,7 @@ This portal provides a multimodal collection of RNA phenotypes (gene expression,
 
 RatGTEx v5 covers {{ site.data.release.tissues | size }} tissues and {{ site.data.release.modalities | size }} RNA modalities on GRCr8. This release adds amygdala, heart and ventromedial hypothalamus, plus intron retention and RNA editing. Explore the [xQTL dashboard](/xqtl-dashboard/) or [download the results](/download/).
 
-[Earlier releases](/download/v4/) and [Round 11.2 predictions](/predict/) remain available.
+Download [genetically predicted RNA phenotypes](/predict/) for {{ site.data.predictions.rat_count }} rats in Round {{ site.data.predictions.round }}, or browse [earlier releases](/download/v4/).
 
 ### Tissues
 

@@ -1,10 +1,10 @@
 ---
 permalink: /predict/
 layout: base
-title: Predicted expression
+title: Genetically predicted RNA phenotypes
 ---
 
-{% assign modalities = site.data.modalities | where_exp: "mode", "site.data.predictions.modalities contains mode.id" %}
+{% assign modalities = site.data.modalities | where_exp: "mode", "site.data.release.modalities contains mode.id" %}
 
 <link
   rel="stylesheet"
@@ -16,8 +16,9 @@ title: Predicted expression
 
 <p>
   cis-genetic associations can be used to predict quantitative RNA phenotypes
-  such as gene expression levels and isoform ratios. These values estimate
-  z-scores of the phenotypes, rather than absolute levels, but can be used to:
+  such as gene expression levels and isoform ratios. Each score is the sum of weighted allele dosages divided by twice the number of matched variants.
+  Compare rats within the same tissue, phenotype and genotyping round.
+  You can use these scores to:
 </p>
 
 <ul>
@@ -40,15 +41,18 @@ title: Predicted expression
 </ul>
 
 <p>
-  We provide predictions for <strong>107,824</strong> unique RNA phenotypes for
-  <strong>19,796 genes</strong> for all rats genotyped by our NIDA center (Round
-  11.2, N=24,722). These include only phenotypes that are heritable (P&lt;0.01)
-  in the indicated tissue.
+  RatGTEx {{ site.data.predictions.models }} models provide predictions for
+  <strong>{{ site.data.predictions.phenotype_count }}</strong> unique RNA phenotypes
+  across <strong>{{ site.data.predictions.gene_count }} genes</strong> in
+  {{ site.data.predictions.rat_count }} rats from genotyping Round {{ site.data.predictions.round }}.
+  Models were trained on phenotypes with significant heritability (P&lt;0.01)
+  in the indicated tissue. The downloads include all {{ site.data.release.tissues | size }} tissues and
+  {{ site.data.release.modalities | size }} modalities, including intron retention and RNA editing.
 </p>
 
 <h3>Download predictions for selected rats</h3>
 <p>
-  Choose genes and paste the RFIDs of rats in Round 11.2. The TSV has one row
+  Choose genes and paste the RFIDs of rats in Round {{ site.data.predictions.round }}. The TSV has one row
   per tissue, modality, and phenotype, and one column per requested RFID.
 </p>
 <form id="prediction-extract" class="mb-4">
@@ -70,8 +74,8 @@ title: Predicted expression
       <label for="prediction-tissue" class="form-label">Tissue</label>
       <select id="prediction-tissue" name="tissueId" class="form-select">
         <option value="">All tissues</option>
-        {% for tissue in site.data.predictions.tissues %}
-        <option value="{{ tissue.id }}">{{ tissue.name }}</option>
+        {% for tissue in site.data.release.tissues %}
+        <option value="{{ tissue.tissue }}">{{ tissue.name }}</option>
         {% endfor %}
       </select>
     </div>
@@ -112,7 +116,7 @@ title: Predicted expression
 <h3>Download bulk predictions</h3>
 
 <p>
-  Each file includes predictions for all heritable RNA phenotypes of the
+  Each file includes predictions for the scored RNA phenotypes of the
   indicated modality, in the indicated tissue, for all rats.
 </p>
 
@@ -121,14 +125,14 @@ title: Predicted expression
     {% for modality in modalities %}
     <tr>
       <td>{{ modality.name }}</td>
-      {% for tissue in site.data.predictions.tissues %}
+      {% for tissue in site.data.release.tissues %}
       <td>
         <a
-          href="/data/predict/pred-round11_2-{{ tissue.id }}-{{ modality.id }}.tsv.gz"
+          href="/data/predict/pred-{{ site.data.predictions.cohort }}-{{ tissue.tissue }}-{{ modality.id }}.tsv.gz"
           title="{{ tissue.name }}"
           download
         >
-          {{ tissue.id }}
+          {{ tissue.tissue }}
         </a>
       </td>
       {% endfor %}
@@ -254,7 +258,7 @@ title: Predicted expression
           geneSet.has(currentValue.toLowerCase())
         ) {
           emptyCell.text(
-            `${currentValue} is a valid gene but has no heritable phenotypes in this release.`,
+            `${currentValue} is a valid gene but has no scored phenotypes in this release.`,
           );
         } else {
           emptyCell.text(defaultEmptyText);

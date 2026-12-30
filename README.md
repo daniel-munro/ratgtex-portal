@@ -23,8 +23,11 @@ python scripts/prepare_site.py --data-dir ../ratgtex-server-data/data/v5
 
 `_data/modalities.yml` defines display names and order. The manifest supplies
 current modality IDs through `_data/release.json`. The v4 archive uses the IDs
-in `_data/versions.yml`. The prediction page and API share the separate IDs in
-`_data/predictions.json`. Update those when the published predictions change.
+in `_data/versions.yml`. The prediction page uses the main release's tissues and
+modalities. The API reads these from the release manifest. Copy the generated
+`predictions.json` from the ratgtex-server-data `predictions` target into
+`_data/` before preparing the site. It records the model version, genotype
+round and counts. The model version must match the release.
 
 A site build needs the snapshot and the visualization bundles. It does not
 require a copy of the release.
@@ -49,7 +52,7 @@ and API indexes private. Check publication clearance for every tissue,
 including pooled files and genotypes, before publishing. Keep earlier
 bulk downloads for the archive. Forward only `/api/v5/` to Gunicorn.
 Set `RATGTEX_DATA_DIR` to the current release and `RATGTEX_PREDICTION_DIR`
-to the existing Round 11.2 ZIP directory. Include `_data/predictions.json`
+to the active prediction ZIP directory. Include `_data/predictions.json`
 with the API code for the published prediction panel.
 
 ### Using Rollup to bundle the visualization scripts

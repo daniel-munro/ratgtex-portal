@@ -54,7 +54,7 @@ paths:
     get:
       tags: [expression]
       operationId: predictions
-      summary: Published Round 11.2 RNA phenotype predictions for selected rats
+      summary: Published RNA phenotype predictions for selected rats
       description: >-
         Select up to five genes and 100 rat RFIDs. Scores are returned as text
         to preserve their published precision. The result may contain up to
@@ -105,7 +105,7 @@ paths:
           description: Select one modality. Omit for all modalities.
           schema:
             type: string
-            enum: [expression, isoforms, splicing, alt_TSS, alt_polyA, stability]
+            enum: [expression, isoforms, splicing, alt_TSS, alt_polyA, stability, intron_retention, RNA_editing]
       responses:
         "200":
           description: Published predictions and coverage of the requested IDs and datasets
@@ -116,7 +116,7 @@ paths:
                 properties:
                   cohort:
                     type: string
-                    example: round11_2
+                    example: round11_3
                   rfids:
                     type: array
                     items:
