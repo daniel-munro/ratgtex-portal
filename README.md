@@ -40,7 +40,40 @@ bundle install
 bundle exec jekyll build
 ```
 
-Before deploying, run the integration tests against the matching release and built site.
+### Previewing the site locally
+
+Run `npm ci` and `bundle install` once, then create the Python environment
+from the repository root (Python 3.12).
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Start the site and API together with one command.
+
+```sh
+.venv/bin/python -m scripts.preview
+```
+
+Open [the preview](http://127.0.0.1:4001/). The command rebuilds the
+visualizations and Jekyll pages, then serves the temporary site and API
+on loopback. Ctrl+C stops both. Restart to pick up changes. Set `SITE_PORT`
+to override 4001. No separate Flask process or `http-server` is needed.
+
+The default release is `data/v5`. Set `RATGTEX_DATA_DIR` for an external
+release and `RATGTEX_PREDICTION_DIR` if the prediction ZIPs live outside
+the release's `api/predictions/`. Local archive files come from `data/`.
+
+### Deploying the portal
+
+See the [deployment guide](deploy/README.md) for the first v5 migration
+and routine updates. Run `./deploy/deploy.sh site` to preview a static sync
+or `./deploy/deploy.sh api` to preview an API sync. Both default to dry runs.
+Jekyll excludes the API, deployment files and release data.
+
+Before deploying, install the Python requirements and run the integration
+tests against the matching release and built site.
 
 ```sh
 RATGTEX_DATA_DIR=../ratgtex-server-data/data/v5 RATGTEX_SITE_DIR=_site python -m unittest discover -s tests
@@ -50,7 +83,8 @@ Serve the manifest's public downloads under `/data/v5/downloads/` and the
 autocomplete file at `/data/v5/site/autocomplete.json`. Keep the manifest
 and API indexes private. Check publication clearance for every tissue,
 including pooled files and genotypes, before publishing. Keep earlier
-bulk downloads for the archive. Forward only `/api/v5/` to Gunicorn.
+bulk downloads for the archive. Forward only `/api/v5/` to Gunicorn
+at `127.0.0.1:8000`, preserving the full request path and query string.
 Set `RATGTEX_DATA_DIR` to the current release and `RATGTEX_PREDICTION_DIR`
 to the active prediction ZIP directory. Include `_data/predictions.json`
 with the API code for the published prediction panel.

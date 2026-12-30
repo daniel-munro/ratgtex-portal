@@ -54,7 +54,8 @@ exclude:
   - README.md
   - data/
   - src/
-  - test.sh
+  - deploy/
+  - requirements.txt
   - tests/
   - scripts/
   - api/

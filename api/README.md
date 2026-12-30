@@ -5,13 +5,22 @@ are available as downloads. Run commands from the repository root.
 
 ```sh
 python -m pip install -r requirements.txt
-python -m api.app
 python -m unittest discover -s tests -p 'test_*.py' -v
+python -m flask --app api.app:api run --port 5001
 ```
 
 `app:api` is the Gunicorn entry point. Set `RATGTEX_DATA_DIR` to the current
 release directory (default `data/v5`). The [OpenAPI specification](../openapi.yaml)
 is rendered at `/about/api/`. See `/api/v5/metadata` for the release inventory.
+
+## Deploying the API
+
+See the [deployment guide](../deploy/README.md) for Circus, nginx, data
+locations and smoke checks. The [Circus watcher](../deploy/circus.ini)
+runs Gunicorn with `--chdir /root/ratgtex-portal/api app:api`. The API loads
+`../_data/predictions.json` relative to its source directory at startup.
+Deploy the matching inventory with the code. For local development,
+[preview the site and API together](../README.md#previewing-the-site-locally).
 
 ## Preparing v5 on the HPC
 
@@ -116,12 +125,9 @@ uncompressed matrix plus its ZIP, in addition to any existing indexes. Keep
 the source downloads for bulk access. The API opens only the selected archives
 and decompresses only matching gene members.
 
-On the VPS, give the API service read access and set
-`RATGTEX_PREDICTION_DIR=/mnt/blockstorage/ratgtex-predictions` in its environment.
-For the repository's Circus setup, add the variable under `[env:ratgtex]` in the
-deployed configuration and restart the watcher with the new configuration.
-Check an extraction on `/predict/` with known RFIDs. If the indexes are moved
-later, update the environment variable and restart the API.
+After deploying the matching ZIPs, check an extraction on `/predict/` with
+known RFIDs. If the indexes move, update the [Circus environment](#deploying-the-api)
+and restart the service.
 
 ### API configuration
 
