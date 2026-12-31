@@ -135,7 +135,9 @@ class DataStore:
         with self.database() as (db, meta):
             sql = "SELECT * FROM gene_status WHERE gene_id IN (" + ",".join("?" for _ in genes) + ")"
             frame = pd.read_sql_query(sql, db, params=genes, index_col=["gene_id", "tissue"])
-            return frame.replace(dict(enumerate(meta["status_labels"])))
+            # The catalog stores each status as an index into its label list.
+            labels = meta["status_labels"]
+            return frame.map(lambda code: labels[code])
 
     @locked_cached_property
     def top_expression(self):

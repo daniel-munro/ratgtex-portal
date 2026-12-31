@@ -9,7 +9,7 @@ layout: base
 
 This portal provides a multimodal collection of RNA phenotypes (gene expression, alternative splicing, etc.), xQTLs for those phenotypes, and TWAS results for multiple rat tissues. It is managed by the [NIDA Center of Excellence for Genetics, Genomics, and Epigenetics of Substance Use Disorders in Outbred Rats (P30DA060810)](https://ratgenes.org).
 
-#### <span class="badge text-bg-success">Data Release v5</span>
+#### <span class="badge text-bg-warning">Data Release v5</span>
 
 RatGTEx v5 covers {{ site.data.release.tissues | size }} tissues and {{ site.data.release.modalities | size }} RNA modalities on GRCr8. This release adds amygdala, heart and ventromedial hypothalamus, plus intron retention and RNA editing. Explore the [xQTL dashboard](/xqtl-dashboard/) or [download the results](/download/).
 
@@ -18,14 +18,17 @@ Download [genetically predicted RNA phenotypes](/predict/) for {{ site.data.pred
 ### Tissues
 
 <div class="table-responsive">
-<table class="table table-sm w-auto">
-    <caption>Sample counts are post-QC. Source datasets for the same tissue were analyzed together.</caption>
-    <thead><tr><th>Tissue</th><th>ID</th><th>Samples</th><th>Source datasets (samples)</th><th>Originating studies</th></tr></thead>
+<table class="table table-sm tissue-table w-auto">
+    <caption>All sample counts are post-QC. * Samples from multiple studies were analyzed together. Counts in parentheses show each study’s contribution.</caption>
+    <thead><tr><th>Tissue</th><th>ID</th><th>Samples</th><th>Originating studies</th></tr></thead>
     <tbody>
     {% for t in site.data.release.tissues %}
-        <tr><td>{{ t.name }}</td><td>{{ t.tissue }}</td><td>{{ t.sample_count }}</td>
-        <td>{% for source in t.source_datasets %}{{ source }} ({{ site.data.release.sources[source] }}){% unless forloop.last %}, {% endunless %}{% endfor %}</td>
-        <td>{{ site.data.tissue_studies[t.tissue] | default: "—" }}</td></tr>
+        <tr><td>{{ t.name }}</td><td>{{ t.tissue }}</td><td>{{ t.sample_count }}{% if t.source_datasets.size > 1 %}*{% endif %}</td>
+        <td>
+        {% for source in t.source_datasets %}
+            {{ site.data.tissue_studies[source] | default: "—" }}{% if t.source_datasets.size > 1 %}&nbsp;({{ site.data.release.sources[source] }}){% endif %}{% unless forloop.last %},{% endunless %}
+        {% endfor %}
+        </td></tr>
     {% endfor %}
     </tbody>
 </table>
@@ -46,10 +49,10 @@ Nevertheless, we also host the original results from individual studies on the [
 
 More info on the [ratgenes.org eQTL page](https://ratgenes.org/research-projects/eqtl/). Additional publications will be posted when available.
 
-##### <a id="P50DA037844-y1-5" href="https://ratgenes.org/research-projects/rp2/">P50DA037844 Y1-5, Project 2</a>: Socially-acquired nicotine self-administration
+##### Munro et al. (2022) {#P50DA037844-y1-5}
 
 - Publication: [The regulatory landscape of multiple brain regions in outbred heterogeneous stock rats](https://academic.oup.com/nar/article/50/19/10882/6764417)
-- Investigator: Hao Chen, UTHSC
+- Investigator: Hao Chen, UTHSC ([P50DA037844 Y1-5, Project 2](https://ratgenes.org/research-projects/rp2/))
 - Prior experience/treatment: Naive
 - Sex ratio: 43 Female, 45 Male
 - Age: Mean 86.3 days, SD 3.1
@@ -74,31 +77,31 @@ More info on the [ratgenes.org eQTL page](https://ratgenes.org/research-projects
 - Investigator: Francesca Telese, UCSD
 - Prior experience/treatment: Naive
 - Sex ratio: 176 Female, 168 Male
-- Tissues: Brain
+- Tissue: Brain
 
-##### <a id="R01DK106386" href="https://reporter.nih.gov/project-details/8941897">R01DK106386</a>: Systems genetics of adiposity traits in outbred rats
+##### Hong-Le et al. (2023) {#R01DK106386}
 
 - Publication: [Genetic mapping of multiple traits identifies novel genes for adiposity, lipids, and insulin secretory capacity in outbred rats](https://diabetesjournals.org/diabetes/article-abstract/72/1/135/147723/Genetic-Mapping-of-Multiple-Traits-Identifies)
-- Investigator: Leah Solberg Woods, WFU
+- Investigator: Leah Solberg Woods, WFU ([R01DK106386](https://reporter.nih.gov/project-details/8941897))
 - Prior experience/treatment: Naive, normal diet
 - Sex ratio: All male
 - Age: 17 weeks
 - Tissues: Adipose, Liver
 
-##### <a id="R01EY021200" href="https://reporter.nih.gov/project-details/10361394">R01EY021200</a>: Genetic Modulators of Glaucoma
+##### Fowler et al. (2023) {#R01EY021200}
 
 - Publication: [Genome-wide association study finds multiple loci associated with intraocular pressure in HS rats](https://doi.org/10.3389/fgene.2022.1029058)
-- Investigator: Monica Jablonski, UTHSC
+- Investigator: Monica Jablonski, UTHSC ([R01EY021200](https://reporter.nih.gov/project-details/10361394))
 - Prior experience/treatment: Behavioral testing including brief nicotine exposure
 - Sex ratio: 29 Female, 24 Male
-- Tissues: Eye
+- Tissue: Eye
 
 ##### <a id="U01DA044468" href="https://ratgenes.org/research-projects-u01da044468/">U01DA044468</a>: Genomic analysis of avoidance learning in addiction
 
 - Investigator: Tom Jhou, University of Maryland
 - Prior experience/treatment: Extreme high and low phenotypes in cocaine-avoidance and punishment resistance
 - Sex ratio: 48 Female, 45 Male
-- Tissues: RMTg
+- Tissue: Rostromedial tegmental nucleus (RMTg)
 
 ##### <a id="U01DA046077" href="https://ratgenes.org/research-projects-u01da046077/">U01DA046077</a>: Identification of Genetic Features of Delay Discounting Using a Heterogeneous Stock Rat Model
 
@@ -106,6 +109,24 @@ More info on the [ratgenes.org eQTL page](https://ratgenes.org/research-projects
 - Prior experience/treatment: Behavior testing - delay discounting
 - Sex ratio: 100 Female, 100 Male
 - Tissues: BLA, NAcc2, PL2
+
+##### Cui et al. (2023) {#amyg-heart}
+
+- Publication: [Dominance is common in mammals and is associated with trans-acting gene expression and alternative splicing](https://link.springer.com/article/10.1186/s13059-023-03060-2)
+- Investigators: Richard Mott (UCL) and Lusheng Huang (Jiangxi Agricultural University)
+- These rats were a subset of the 1,407 rats genotyped in an [earlier genetic study (2013)](https://www.nature.com/articles/ng.2644). The [data descriptor (2014)](https://www.nature.com/articles/sdata201411) describes the cohort, genotypes and phenotypes.
+- Prior experience/treatment: Behavioral and physiological phenotyping
+- Sex ratio: All male
+- Tissues: Amyg, Heart
+
+##### Hong-Le et al. (2026 preprint) {#vmh}
+
+- Preprint: [Identification of novel candidate neural genes for diet-induced obesity in outbred heterogeneous stock rats](https://www.researchsquare.com/article/rs-9695368/v1)
+- Investigator: Leah Solberg Woods, WFU ([R01DK120667](https://reporter.nih.gov/project-details/9914686))
+- Prior experience/treatment: High-fat or low-fat diet for 12 weeks, metabolic and activity testing
+- Sex ratio: 196 Female, 195 Male
+- Age: 17 weeks
+- Tissue: Ventromedial hypothalamus (VMH)
 
 ### Visualizations
 

@@ -10,6 +10,15 @@ nav {
   color: rgba(0, 0, 0, 0.9) !important;
 }
 
+.tissue-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tissue-table > tbody > tr:nth-child(odd) > td {
+  background-color: var(--bs-table-striped-bg);
+}
+
 .download-matrix td {
   padding-left: 5px;
 }

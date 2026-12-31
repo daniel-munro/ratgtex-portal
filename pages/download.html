@@ -81,9 +81,162 @@ layout: base
 {% endfor %}
 
 <h2 id="raw">Raw data</h2>
-<p>Find GEO, BioSample and SRA accessions in the <a href="/about/samples/">sample table</a>.
-Some records remain private until publication. Check sample concordance when combining raw reads with genotypes because sample IDs may have changed during QC.
-The <a href="/download/v4/#raw">v4 archive</a> lists study deposits and DNA sequencing reads for earlier cohorts.</p>
+
+<h4>RNA-seq reads</h4>
+
+<p>
+  Find GEO, BioSample and SRA accessions for individual samples in the
+  <a href="/about/samples/">sample table</a>. For the studies listed below,
+  use the GEO accessions to find RNA-seq reads in NCBI’s Sequence Read Archive (SRA). Some
+  of these are SuperSeries accessions that group multiple tissue datasets, each
+  of which has its own Series accession that can be found in the SuperSeries
+  entry. Accessions marked private are inaccessible until their originating
+  study is published.
+</p>
+
+<p>
+  <strong>Warning:</strong> Sample QC, including relabeling swapped sample IDs,
+  was performed for each data release to ensure consistency with new genotype
+  data. When possible, we marked samples that were removed or relabeled in the
+  GEO metadata, but this may not match the latest version exactly. If using
+  these RNA-seq data alongside genotypes, we recommend testing for genetic
+  variant concordance between RNA-seq and genotypes for correct sample matching.
+</p>
+
+<table class="download-matrix">
+  <thead>
+    <tr>
+      <th>Tissues</th>
+      <th>GEO accession</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="/#P50DA037844-y1-5">IL, LHb, NAcc1, OFC, PL1</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE173141">
+          GSE173141
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01DK106386">Adipose</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE196572">
+          GSE196572
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01DK106386">Liver</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE200453">
+          GSE200453
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#R01EY021200">Eye</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE201236">
+          GSE201236
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#pilot-twas">Brain</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE319591">
+          GSE319591
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#U01DA046077">BLA, NAcc2, PL2</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325289">
+          GSE325289</a
+        >
+        <span style="color: gray"> (private)</span>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#P50DA037844-y6-10-proj2">NAcc3, PL3, pVTA1</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325483">
+          GSE325483
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#P50DA037844-y6-10-proj1">IC, NAcc4, pVTA2</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325599">
+          GSE325599</a
+        >
+        <span style="color: gray"> (private)</span>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#U01DA044468">RMTg</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE325609">
+          GSE325609
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#amyg-heart">Amyg</a></td>
+      <td>
+        <a href="https://www.ebi.ac.uk/ena/browser/view/PRJEB60407">
+          PRJEB60407
+        </a>
+        <span style="color: gray"> (ENA)</span>
+      </td>
+    </tr>
+    <tr>
+    <tr>
+      <td><a href="/#amyg-heart">Heart</a></td>
+      <td>
+        <a href="https://www.ebi.ac.uk/ena/browser/view/PRJEB60349">
+          PRJEB60349
+        </a>
+        <span style="color: gray"> (ENA)</span>
+      </td>
+    </tr>
+    <tr>
+      <td><a href="/#vmh">VMH</a></td>
+      <td>
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE330152">
+          GSE330152
+        </a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<br />
+
+<h4>DNA sequencing reads</h4>
+
+<p>
+  NCBI BioProject <a href="https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1022514">PRJNA1022514</a>
+  contains raw reads from low-coverage whole-genome sequencing and double-digest
+  genotyping-by-sequencing (ddGBS) for most RatGTEx v4 rats. This deposit
+  excludes the Adipose/Liver cohort. Higher-coverage Illumina short reads and
+  PacBio HiFi long reads for the IL/LHb/NAcc1/OFC/PL1 cohort are available in
+  <a href="https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1076141">PRJNA1076141</a>.
+</p>
+
+<p>
+  To find runs in PRJNA1022514, download the
+  <a href="https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo?acc=PRJNA1022514">SRA RunInfo CSV</a>
+  and find rows where <code>SampleName</code> ends with an underscore followed by
+  the rat ID. The <code>Run</code> column lists the matching SRR accessions.
+</p>
+
+<br />
+
 <h2 id="studies">Related downloads</h2>
 <p><a href="/download/study-data/">Original study data</a> ·
   <a href="/predict/">Round {{ site.data.predictions.round }} RNA phenotype predictions</a> ·
