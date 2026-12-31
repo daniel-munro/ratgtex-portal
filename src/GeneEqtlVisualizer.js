@@ -346,12 +346,21 @@ function renderBubbleMap(
     ])
     .on("brush", bmap.brushEvent);
 
+  // Nine 40px NES swatches, then space for the p-value title and six bubbles.
+  const { left, top } = par.focusPanelMargin;
+  const bubbleX = left + 9 * 40 + 110;
+  const stacked = bubbleX + 220 > par.width;
   bmap.drawColorLegend(
     bmapSvg,
-    { x: par.focusPanelMargin.left, y: par.focusPanelMargin.top - 50 },
+    { x: Math.min(left, par.width - 370), y: top - (stacked ? 75 : 50) },
     4,
     "NES"
   );
+  bmap.bubbleLegendConfig = {
+    x: stacked ? Math.min(left, par.width - 220) : bubbleX,
+    y: top - (stacked ? 38 : 50),
+    title: "-log10(p-value)",
+  };
 
   // Initialize window around TSS -DM
   var variants = bmap.xScaleMini.domain();
@@ -394,16 +403,7 @@ function updateFocusView(par, bmap, bmapSvg, event) {
   let bubbleMax = bmap._setBubbleMax();
   bmap.bubbleScale.range([2, bubbleMax]); // TODO: change hard-coded min radius
 
-  bmap.drawBubbleLegend(
-    bmapSvg,
-    {
-      x: (par.width / 2) * 1.1,
-      y: par.focusPanelMargin.top - 50,
-      title: "-log10(p-value)",
-    },
-    5,
-    "-log10(p-value)"
-  );
+  bmap.drawBubbleLegend(bmapSvg, bmap.bubbleLegendConfig);
 
   // update the focus bubbles
   bmapSvg
@@ -421,26 +421,26 @@ function updateFocusView(par, bmap, bmapSvg, event) {
     });
 
   // update the column labels
-  let cl = par.focusPanelLabels.column;
+  const cl = par.focusPanelLabels.column;
+  const step = bmap.xScale.step();
+  // Keep labels readable when a wide brush selects many variants.
+  const stride = Math.max(1, Math.ceil(9 / step));
+  const fontSize = Math.min(11, Math.floor(step * stride * 0.95));
   bmapSvg
     .select("#focusG")
     .selectAll(".bubble-map-xlabel")
     .attr("transform", (d) => {
-      let x = bmap.xScale(d) + bmap.xScale.bandwidth() / 3 || 0; // TODO: remove hard-coded value
-      let y = bmap.yScale.range()[1] + cl.adjust;
+      const x = bmap.xScale(d) + bmap.xScale.bandwidth() / 2 || 0;
+      const y = bmap.yScale.range()[1] + cl.adjust;
       return `translate(${x}, ${y}) rotate(${cl.angle})`;
     })
-    .style("font-size", () => {
-      let size =
-        Math.floor(bmap.xScale.bandwidth() / 2) > 10
-          ? 10
-          : Math.floor(bmap.xScale.bandwidth() / 2);
-      return `${size}px`;
-    })
-    .style("display", (d) => {
-      let x = bmap.xScale(d);
-      return x === undefined ? "none" : "block";
-    });
+    .attr("dominant-baseline", "central")
+    .style("font-size", `${fontSize}px`)
+    .style("display", (d, i) =>
+      bmap.xScale(d) !== undefined && (i - brushLeft) % stride === 0
+        ? "block"
+        : "none"
+    );
   return focusDomain;
 }
 
@@ -688,10 +688,11 @@ function renderTssDistanceTrack(gene, bmap, bmapSvg) {
 
   g.append("text")
     .text("TSS Proximity")
-    .attr("x", bmap.xScale.range()[0])
-    .attr("y", bmap.yScale.range()[1] + bmap.yScale.bandwidth())
+    .attr("x", bmap.xScale.range()[0] - 6)
+    .attr("y", bmap.yScale.range()[1] + bmap.yScale.bandwidth() / 2)
+    .attr("dominant-baseline", "central")
     .attr("text-anchor", "end")
-    .style("font-size", "8px");
+    .style("font-size", "11px");
 }
 
 /**

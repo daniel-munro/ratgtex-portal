@@ -18,11 +18,11 @@ full_width: true
       <div class="xqtl-inputs">
         <div>
           <label class="form-label" for="xqtlGene">Gene</label>
-          <input class="form-control" id="xqtlGene" name="gene" placeholder="Ifnlr1" required spellcheck="false" />
+          <input class="form-control" id="xqtlGene" name="gene" placeholder="Srgap2" required spellcheck="false" />
         </div>
         <div>
           <label class="form-label" for="xqtlVariant">Variant</label>
-          <input class="form-control" id="xqtlVariant" name="variant" placeholder="chr5:153176222" required spellcheck="false" aria-describedby="xqtlVariantHelp" />
+          <input class="form-control" id="xqtlVariant" name="variant" placeholder="chr13:45664312" required spellcheck="false" aria-describedby="xqtlVariantHelp" />
           <small id="xqtlVariantHelp">Chromosome:position on GRCr8</small>
         </div>
         <button type="submit" class="btn btn-primary" disabled>Show phenotypes</button>
@@ -77,8 +77,10 @@ full_width: true
     document.getElementById("xqtlExample").disabled = document.querySelector('#xqtlQuery button[type="submit"]').disabled;
   });
   document.getElementById("xqtlExample").addEventListener("click", function () {
-    document.getElementById("xqtlGene").value = "Ifnlr1";
-    document.getElementById("xqtlVariant").value = "chr5:153176222";
+    for (const id of ["xqtlGene", "xqtlVariant"]) {
+      const input = document.getElementById(id);
+      input.value = input.placeholder;
+    }
     document.getElementById("xqtlQuery").requestSubmit();
   });
 </script>

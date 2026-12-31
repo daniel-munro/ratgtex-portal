@@ -89,7 +89,8 @@ export async function build({ formId = "xqtlQuery", rootId = "xqtlResults", tiss
     const tissues = [...form.querySelectorAll('input[name="tissue"]:checked')].map((input) => ({ id: input.value, name: input.dataset.label }));
     const selectedModes = modalities.filter((mode) => [...form.querySelectorAll('input[name="modality"]:checked')].some((input) => input.value === mode.id));
     if (!geneInput || /[,\s]/.test(geneInput) || !/^chr(?:\d+|X|Y|M):[1-9]\d*$/i.test(variant)) {
-      messages.textContent = "Enter one gene and one variant in chromosome:position format (for example, chr5:153176222).";
+      const example = form.elements.namedItem("variant").placeholder;
+      messages.textContent = `Enter one gene and one variant in chromosome:position format${example ? ` (for example, ${example})` : ""}.`;
       return;
     }
     if (!tissues.length || !selectedModes.length) {

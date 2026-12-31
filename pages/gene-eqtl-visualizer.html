@@ -3,7 +3,7 @@ permalink: /gene-eqtl-visualizer/
 title: Gene eQTL Visualizer
 layout: base
 full_width: true
-gene_eqtl_visualizer_examples: "Ddx49, Oasl2"
+gene_eqtl_visualizer_examples: "Th, Penk, Snca"
 ---
 
 <link
@@ -64,7 +64,7 @@ gene_eqtl_visualizer_examples: "Ddx49, Oasl2"
 <div id="bmap-root">
   <div id="messageBox" style="color: #cb181d"></div>
   <!-- for displaying message of input errors-->
-  <div id="bmap"></div>
+  <div id="bmap" style="overflow-x: auto"></div>
 </div>
 
 <!-- bbMap tissue modal -->
@@ -94,7 +94,7 @@ gene_eqtl_visualizer_examples: "Ddx49, Oasl2"
   $(document).ready(function () {
     let svgConfig = {
       id: "bmap",
-      width: window.innerWidth * 0.9,
+      width: Math.max(420, window.innerWidth * 0.9), // Fit the full NES legend
       height: 650,
       marginTop: 40,
       marginRight: 20,

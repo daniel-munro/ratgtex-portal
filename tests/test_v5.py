@@ -100,9 +100,14 @@ class V5Tests(unittest.TestCase):
         self.assertCountEqual(re.findall(r'name="modality" value="([^"]+)"', dashboard),
                               self.manifest["modalities"])
         predictions = (site / "predict/index.html").read_text()
-        files = re.findall(r'href="/data/predict/pred-([^-]+)-([^-]+)-([^.]+)[.]tsv[.]gz"', predictions)
-        self.assertCountEqual(files, [(COHORT, t["tissue"], m) for t in self.manifest["tissues"]
-                                      for m in self.manifest["modalities"]])
+        files = re.findall(r'href="/data/predict/(pred-[^"]+)"', predictions)
+        version = self.manifest["release"]
+        self.assertCountEqual(files, [
+            f"pred-{COHORT}-{t['tissue']}-{m}.{version}.tsv.gz"
+            for t in self.manifest["tissues"] for m in self.manifest["modalities"]
+        ])
+        self.assertIn(f'href="/data/predict/phenotype_stats.{COHORT}.{version}.tsv.gz"', predictions)
+        self.assertIn(f'data-models="{version}"', predictions)
         archive = (site / "download/v4/index.html").read_text()
         modes = re.findall(r'/xqtl/xqtls_indep[.]([^.]+)[.]v4_', archive)
         self.assertCountEqual(modes, ["expression", "isoforms", "splicing", "alt_TSS",

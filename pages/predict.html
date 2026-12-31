@@ -55,7 +55,7 @@ title: Genetically predicted RNA phenotypes
   Choose genes and paste the RFIDs of rats in Round {{ site.data.predictions.round }}. The TSV has one row
   per tissue, modality, and phenotype, and one column per requested RFID.
 </p>
-<form id="prediction-extract" class="mb-4">
+<form id="prediction-extract" data-models="{{ site.data.predictions.models }}" class="mb-4">
   <div class="row g-3 mb-3">
     <div class="col-sm-6">
       <label for="prediction-genes" class="form-label"
@@ -128,7 +128,7 @@ title: Genetically predicted RNA phenotypes
       {% for tissue in site.data.release.tissues %}
       <td>
         <a
-          href="/data/predict/pred-{{ site.data.predictions.cohort }}-{{ tissue.tissue }}-{{ modality.id }}.tsv.gz"
+          href="/data/predict/pred-{{ site.data.predictions.cohort }}-{{ tissue.tissue }}-{{ modality.id }}.{{ site.data.predictions.models }}.tsv.gz"
           title="{{ tissue.name }}"
           download
         >
@@ -151,7 +151,7 @@ title: Genetically predicted RNA phenotypes
 </p>
 
 <p>
-  <a href="/data/predict/phenotype_stats.tsv.gz">Download TSV (gzip)</a>
+  <a id="prediction-stats-download" href="/data/predict/phenotype_stats.{{ site.data.predictions.cohort }}.{{ site.data.predictions.models }}.tsv.gz">Download TSV (gzip)</a>
   <span class="ms-2 text-muted" id="row-summary"></span>
   <span id="loading" class="ms-3 text-muted">Loading…</span>
   <span id="error" class="ms-3 text-danger" style="display: none"></span>
@@ -161,6 +161,24 @@ title: Genetically predicted RNA phenotypes
     </span>
   </noscript>
 </p>
+
+<style>
+  #predict-table {
+    font-size: 0.875rem;
+  }
+
+  #predict-table thead th {
+    padding: 0.5rem 1.25rem 0.5rem 0.375rem;
+  }
+
+  #predict-table tbody td {
+    padding: 0.375rem;
+  }
+
+  #predict-table .phenotype-id {
+    overflow-wrap: anywhere;
+  }
+</style>
 
 <div id="table-container" style="display: none; overflow-x: auto">
   <table id="predict-table" class="display" width="100%"></table>
@@ -179,7 +197,7 @@ title: Genetically predicted RNA phenotypes
 ></script>
 <script>
   (async function () {
-    const url = "/data/predict/phenotype_stats.tsv.gz";
+    const url = document.getElementById("prediction-stats-download").href;
     const AUTOCOMPLETE_URL = "/data/v5/site/autocomplete.json";
     const loadingEl = document.getElementById("loading");
     const errorEl = document.getElementById("error");
@@ -199,6 +217,11 @@ title: Genetically predicted RNA phenotypes
     function parseNumber(value) {
       const num = parseFloat(value);
       return Number.isFinite(num) ? num : null;
+    }
+
+    function renderCv(value, type) {
+      if (type !== "display" || value == null || value === 0) return value;
+      return Math.abs(value) < 0.001 ? value.toExponential(2) : value.toPrecision(3);
     }
 
     async function loadGeneList() {
@@ -386,13 +409,13 @@ title: Genetically predicted RNA phenotypes
           { title: "Tissue", className: "dt-nowrap" },
           { title: "Modality", className: "dt-nowrap" },
           { title: "Gene", className: "dt-nowrap" },
-          { title: "Phenotype", className: "dt-nowrap" },
+          { title: "Phenotype", className: "phenotype-id" },
           { title: "h<sup>2</sup>", className: "dt-right" },
           { title: "h<sup>2</sup> SE", className: "dt-right" },
           { title: "h<sup>2</sup> p-value", className: "dt-right" },
           { title: "Model type", className: "dt-nowrap" },
-          { title: "CV r<sup>2</sup>", className: "dt-right" },
-          { title: "CV p-value", className: "dt-right" },
+          { title: "CV r<sup>2</sup>", className: "dt-right dt-nowrap", render: renderCv },
+          { title: "CV p-value", className: "dt-right dt-nowrap", render: renderCv },
         ],
         order: [[8, "desc"]],
         pageLength: 10,

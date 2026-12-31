@@ -108,7 +108,7 @@ To rebuild individual indexes directly, use the matching prediction downloads.
 Run from the repository root with the API's Python environment:
 
 ```sh
-# Pilot on the laptop, using the default data/predict inputs
+# Pilot on the laptop, using the workflow downloads
 python -m api.prepare_predictions --tissues Eye
 
 # Full build on the VPS. The source directory contains the published TSV.gz files.
@@ -116,8 +116,13 @@ python -m api.prepare_predictions --source-dir /path/to/prediction-downloads \
   --output-dir /mnt/blockstorage/ratgtex-predictions
 ```
 
-The default destination is `data/v5/api/predictions` (under `RATGTEX_DATA_DIR`
-when set). `--tissues` and `--modalities` select inputs for a pilot or a targeted
+The builder reads `downloads/` and writes `api/` under
+`data/predictions/{models}/{cohort}/`. The parent of the release directory
+supplies the data root and `_data/predictions.json` selects the panel.
+For example, `pred-round11_3-Heart-splicing.v5.tsv.gz` produces
+`pred-round11_3-Heart-splicing.v5.zip`. The prediction page reads
+`phenotype_stats.round11_3.v5.tsv.gz` from the same downloads directory.
+Explicit directory flags take precedence over environment variables. `--tissues` and `--modalities` select inputs for a pilot or a targeted
 rebuild. The builder streams and stages
 one uncompressed input at a time to collect each gene's rows, then replaces
 that tissue/modality ZIP atomically. Allow temporary space for the largest
@@ -134,7 +139,8 @@ and restart the service.
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
 | `RATGTEX_DATA_DIR` | Repository `data/v5` | v5 release directory |
-| `RATGTEX_PREDICTION_DIR` | `api/predictions` under the current release directory | Active per-gene ZIP indexes |
+| `RATGTEX_PREDICTION_DIR` | `data/predictions/v5/round11_3/api` | Active per-gene ZIP indexes |
+| `RATGTEX_PREDICTION_DOWNLOAD_DIR` | `data/predictions/v5/round11_3/downloads` | Preview downloads and index builder inputs |
 | `RATGTEX_RESPONSE_CACHE_MB` | `32` | Serialized response cache budget per worker, in MiB; `0` disables it |
 
 Successful JSON responses are cached for five minutes within a byte budget and a 256-entry limit. Responses support weak ETags, conditional GET/HEAD and negotiated gzip. Errors are not cached. Gene and tissue reference tables load lazily under a lock; exon and independent-association records are queried from the catalog. Each catalog connection uses a 2 MiB SQLite page-cache budget. VCF handles and SQLite connections are request-local and closed after use. ZIP handles used for significant-association lookups are bounded and closed on eviction. Workers have independent caches that assume immutable release files; restart them after data updates. Measure memory before increasing worker count.

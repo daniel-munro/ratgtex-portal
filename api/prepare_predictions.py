@@ -9,7 +9,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .data_store import DataStore
-from .predictions import COHORT, RFID_MEMBER, archive_path, gene_member, validate_models
+from .predictions import RFID_MEMBER, archive_path, download_dir, gene_member, matrix_stem, panel_dir, validate_models
 
 
 def build_index(source, destination, *, modality, inventory=None):
@@ -66,15 +66,15 @@ def main():
     tissues = [row["tissue"] for row in inventory["tissues"]]
     modalities = inventory["modalities"]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=repo / "data/predict")
     release = Path(os.environ.get("RATGTEX_DATA_DIR", repo / "data" / DataStore.release))
+    parser.add_argument("--source-dir", type=Path, default=download_dir(release))
     parser.add_argument("--output-dir", type=Path,
-                        default=os.environ.get("RATGTEX_PREDICTION_DIR", release / "api/predictions"))
+                        default=os.environ.get("RATGTEX_PREDICTION_DIR", panel_dir(release) / "api"))
     parser.add_argument("--tissues", nargs="+", choices=tissues)
     parser.add_argument("--modalities", nargs="+", choices=modalities)
     args = parser.parse_args()
     for tissue, modality in product(args.tissues or tissues, args.modalities or modalities):
-        source = args.source_dir / f"pred-{COHORT}-{tissue}-{modality}.tsv.gz"
+        source = args.source_dir / f"{matrix_stem(tissue, modality)}.tsv.gz"
         destination = archive_path(args.output_dir, tissue, modality)
         count = build_index(source, destination, modality=modality)
         print(f"{destination}: {count:,} rows, {destination.stat().st_size:,} bytes", flush=True)

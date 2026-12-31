@@ -13,8 +13,6 @@ export function getGtexUrls() {
     exon: host + "exon?geneId=",
     geneExp: host + "geneExpression?expressionScale=tpm&geneId=",
     medGeneExp: host + "medianGeneExpression?",
-    topInTissueFiltered:
-      host + "topExpressedGene?filterMtGene=true&tissueSiteDetailId=",
     topInTissue: host + "topExpressedGene?tissueSiteDetailId=",
     geneId: host + "gene?geneId=",
     tissue: host + "tissueInfo",

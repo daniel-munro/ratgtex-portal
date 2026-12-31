@@ -1,5 +1,6 @@
 """Read indexed RNA predictions without converting released scores."""
 import json
+import os
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 from zlib import error as CompressionError
@@ -27,8 +28,21 @@ def validate_models(version):
         raise ValueError(f"Prediction models {MODELS} do not match RatGTEx {version}")
 
 
+def panel_dir(release):
+    """Prediction panels are siblings of the main release under data/."""
+    return Path(release).resolve().parent / "predictions" / MODELS / COHORT
+
+
+def download_dir(release):
+    return Path(os.environ.get("RATGTEX_PREDICTION_DOWNLOAD_DIR", panel_dir(release) / "downloads")).resolve()
+
+
+def matrix_stem(tissue, modality):
+    return f"pred-{COHORT}-{tissue}-{modality}.{MODELS}"
+
+
 def archive_path(root, tissue, modality):
-    return Path(root) / f"pred-{COHORT}-{tissue}-{modality}.zip"
+    return Path(root) / f"{matrix_stem(tissue, modality)}.zip"
 
 
 def gene_member(gene):

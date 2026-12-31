@@ -30,18 +30,22 @@ layout: base
   #gene-status th, #gene-status td {
     padding: 0.25rem 0.5rem;
     border-radius: 4px;
-    white-space: nowrap;
   }
+
+  #gene-status thead th {
+    padding-inline: 0.25rem;
+    line-height: 1.2;
+    text-wrap: balance;
+    vertical-align: bottom;
+  }
+
+  #gene-status tbody { white-space: nowrap; }
 
   #gene-status th:first-child {
     position: sticky;
     left: 0;
     background: white;
     text-align: left;
-  }
-
-  #gene-status :is(th, td):last-child {
-    border-left: 0.4rem solid white;
   }
 
   #gene-status td { width: 10%; }
@@ -149,6 +153,11 @@ layout: base
 <script>
   const sigDigitColumns = new Set(["pValueBeta", "log2aFC", "pValue", "nes"]);
   const scientificNotationColumns = new Set(["pValueBeta", "pValue"]);
+  const modalityNames = new Map([
+    {% for mode in modalities %}
+    [{{ mode.id | jsonify }}, {{ mode.name | jsonify }}],
+    {% endfor %}
+  ]);
 
   function formatSignificantDigits(value, useScientific) {
     if (value === null || value === undefined || value === "") {
@@ -165,6 +174,7 @@ layout: base
   }
 
   function formatCellValue(column, value) {
+    if (column === "modality") return modalityNames.get(value) ?? value;
     if (sigDigitColumns.has(column)) {
       return formatSignificantDigits(
         value,
@@ -175,6 +185,11 @@ layout: base
   }
 
   function renderGeneStatus(tissues) {
+    const tissueNames = {
+      {% for tissue in site.data.release.tissues %}
+      {{ tissue.tissue | jsonify }}: {{ tissue.name | jsonify }},
+      {% endfor %}
+    };
     const states = {
       significant: ["Significant", "At least one significant cis-QTL"],
       tested: ["Tested", "No significant cis-QTL"],
@@ -191,7 +206,12 @@ layout: base
     const columns = document.querySelectorAll("#gene-status [data-mode]");
     for (const tissue of tissues) {
       const row = $("<tr>").appendTo(body);
-      $('<th scope="row">').text(tissue.tissueSiteDetailId).appendTo(row);
+      const id = tissue.tissueSiteDetailId;
+      const name = tissueNames[id] || id;
+      $('<th scope="row">')
+        .attr({ title: name, "aria-label": name })
+        .text(id)
+        .appendTo(row);
       for (const column of columns) {
         const state = tissue.modalities[column.dataset.mode];
         const [label, description] = states[state];

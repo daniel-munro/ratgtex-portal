@@ -1,6 +1,7 @@
 """API integration tests with tiny release files, indexed VCFs, and ZIP archives."""
 import gzip
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,19 +11,21 @@ import zipfile
 import numpy as np
 import pandas as pd
 import pysam
+from werkzeug.test import Client
 
 from api.app import create_app, genotype
 from api import prepare_release
 from api.data_store import DataStore
 from api.prepare_release import build_catalog, build_phenotypes, sha256
 from api.prepare_predictions import build_index as build_prediction_index
-from api.predictions import COHORT, archive_path
+from api.predictions import COHORT, MODELS, archive_path
+from scripts.preview import preview_app
 
 
 class APITest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name) / MODELS
         samples = [f"s{i}" for i in range(1, 6)]
         tissue = dict(tissue="Brain", name="Brain", site="Brain", color_hex="123456",
                       color_rgb="18,52,86", genotype_panel="cohort", sample_count=5,
@@ -195,6 +198,33 @@ class APITest(unittest.TestCase):
         with patch("api.predictions.MODELS", "other"):
             with self.assertRaisesRegex(ValueError, "Prediction models"):
                 create_app(store=self.store)
+
+    @patch.dict(os.environ, clear=False)
+    def test_prediction_workflow_paths_and_overrides(self):
+        panel = self.root.parent / "predictions" / MODELS / COHORT
+        os.environ.pop("RATGTEX_PREDICTION_DIR", None)
+        os.environ.pop("RATGTEX_PREDICTION_DOWNLOAD_DIR", None)
+        for base in (panel, self.root / "custom"):
+            if base != panel:
+                os.environ["RATGTEX_PREDICTION_DIR"] = str(base / "api")
+                os.environ["RATGTEX_PREDICTION_DOWNLOAD_DIR"] = str(base / "downloads")
+            source = base / "downloads" / f"pred-{COHORT}-Brain-expression.{MODELS}.tsv.gz"
+            source.parent.mkdir(parents=True)
+            score = "0.5" if base == panel else "0.8"
+            with gzip.open(source, "wt") as handle:
+                handle.write(f"phenotype_id\t001\nexpression~GeneA\t{score}\n")
+            archive = base / "api" / f"pred-{COHORT}-Brain-expression.{MODELS}.zip"
+            build_prediction_index(source, archive, modality="expression")
+            app = create_app({"TESTING": True, "DATA_DIR": self.root}, self.store)
+            with patch("scripts.preview.api", app):
+                client = Client(preview_app(str(self.root / "site")))
+                result = client.get("/api/v5/predictions?geneId=GeneA&rfid=001&modality=expression")
+                self.assertEqual(result.json["predictions"][0]["values"], [score])
+                with client.get("/data/predict/" + source.name) as download:
+                    self.assertEqual(download.mimetype, "application/gzip")
+                    self.assertNotIn("Content-Encoding", download.headers)
+                    self.assertEqual(download.headers["Content-Disposition"], f"attachment; filename={source.name}")
+                    self.assertEqual(download.data, source.read_bytes())
 
     def test_predictions_preserve_scores_and_align_rfids_across_modalities(self):
         output = self.root / "blockstorage"

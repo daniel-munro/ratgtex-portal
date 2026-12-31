@@ -372,7 +372,7 @@ def create_app(config=None, store=None):
         modality = parameter("modality")
         if modality is not None and modality not in store.modalities:
             raise APIError("Unknown modality: " + modality)
-        root = app.config["PREDICTION_DIR"] or store.root / "api/predictions"
+        root = app.config["PREDICTION_DIR"] or panel.panel_dir(store.root) / "api"
         try:
             result = panel.extract_predictions(root, genes, rfids, tissues, [modality] if modality else store.modalities)
         except panel.PredictionLimitError as error:

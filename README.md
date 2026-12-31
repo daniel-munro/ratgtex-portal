@@ -62,8 +62,11 @@ on loopback. Ctrl+C stops both. Restart to pick up changes. Set `SITE_PORT`
 to override 4001. No separate Flask process or `http-server` is needed.
 
 The default release is `data/v5`. Set `RATGTEX_DATA_DIR` for an external
-release and `RATGTEX_PREDICTION_DIR` if the prediction ZIPs live outside
-the release's `api/predictions/`. Local archive files come from `data/`.
+release. The API and preview look beside the release under
+`data/predictions/{models}/{cohort}/`, using `_data/predictions.json` to select
+the panel. Set `RATGTEX_PREDICTION_DIR` to override the private `api/` ZIP
+directory or `RATGTEX_PREDICTION_DOWNLOAD_DIR` to override the public
+`downloads/` directory served at `/data/predict/`.
 
 ### Deploying the portal
 

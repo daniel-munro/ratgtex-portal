@@ -39,30 +39,17 @@ export function createDatasetMenu(domId, url = getGtexUrls().tissue) {
 /**
  * Render top expressed genes in a given tissue
  * @param tissueId
- * @param domId {String} the dendroheatmap's DIV ID
- * @param toolbarId {String} the tool bar DOM ID
- * @param infoId {String} the message box DOM ID
+ * @param heatmapRootId {String}
+ * @param violinRootId {String}
  * @param urls {Dictionary} of GTEx web services urls
- * @param filterGenes {Boolean} turn on the filter of special categories of genes (e.g. mitochondrial genes)
  */
 export function launchTopExpressed(
   tissueId,
   heatmapRootId,
   violinRootId,
-  urls = getGtexUrls(),
-  filterGenes = true
+  urls = getGtexUrls()
 ) {
-  // getting the top expressed genes in tissueId
-  const url = filterGenes ? urls.topInTissueFiltered : urls.topInTissue;
-  const $filterInfoDiv =
-    $(`#filterInfo`).length == 0
-      ? $("<div/>").attr("id", "filterInfo").appendTo("#messageBox")
-      : $(`#filterInfo`);
-  if (filterGenes)
-    $filterInfoDiv.html("Mitochondrial genes are excluded.<br/>");
-  else $filterInfoDiv.html("Mitochondrial genes are included.<br/>");
-
-  json(url + tissueId, { credentials: "include" })
+  json(urls.topInTissue + tissueId, { credentials: "include" })
     .then(function (results) {
       // top 50 expressed genes in tissueId
       const attr = "topExpressedGene";
@@ -86,9 +73,7 @@ export function launchTopExpressed(
         topGeneList,
         undefined,
         urls,
-        filterGenes,
-        callback,
-        tissueId
+        callback
       );
     })
     .catch(function (err) {
@@ -159,9 +144,7 @@ export function launch(
  * @param glist {List} of genes
  * @param tlist {List} of tissues
  * @param urls
- * @param filterGenes {Boolean} or undefined when it isn't applicable
  * @param callback
- * @param qTissue {String}: only applicable for the search of top expressed genes in the qTissue
  */
 export function searchById(
   heatmapRootId,
@@ -169,9 +152,7 @@ export function searchById(
   glist,
   tlist = undefined,
   urls = getGtexUrls(),
-  filterGenes = undefined,
-  callback = undefined,
-  qTissue = undefined
+  callback = undefined
 ) {
   $("#spinner").show();
   $(`#${heatmapRootId}`).empty(); // clear the root DOM content
@@ -210,8 +191,6 @@ export function searchById(
             gQuery +
             "&tissueSiteDetailId=" +
             tQuery;
-      //    // Instead, load precomputed data for query tissue:
-      //    const fetchUrl = urls.medGeneExp + "tissue=" + qTissue;
       json(fetchUrl, { credentials: "include" })
         .then(function (eData) {
           $("#spinner").hide();
@@ -231,7 +210,6 @@ export function searchById(
               clone: "heatmapClone",
               buttons: {
                 save: "heatmapSave",
-                filter: "heatmapFilter",
                 sort: "heatmapSortTissue",
                 cluster: "heatmapClusterTissue",
               },
@@ -324,7 +302,7 @@ export function searchById(
             _addTissueColors(dmap, tissueDict);
 
             // Add a toolbar
-            _addToolBar(dmap, ids, tissueDict, urls, filterGenes, qTissue);
+            _addToolBar(dmap, ids, tissueDict);
 
             // mouse events
             _customizeMouseEvents(dmap, tissueDict, geneDict, urls);
@@ -739,19 +717,9 @@ function _changeViolinXLabel(dom, tissueDict) {
  * @param dmap {DendroHeatmap}
  * @param ids {Dictionary} of dom IDs with buttons
  * @param tissueDict {Dictionary} of tissue objects indexed by tissue ID
- * @param urls {Dictionary} of GTEx web service URLs
- * @param filterGenes {Boolean}
- * @param qTissue {String} of user-defined query tissues
  * @private
  */
-function _addToolBar(
-  dmap,
-  ids,
-  tissueDict,
-  urls = getGtexUrls(),
-  filterGenes = undefined,
-  qTissue = undefined
-) {
+function _addToolBar(dmap, ids, tissueDict) {
   let toolbar = dmap.createToolbar(ids.toolbar, dmap.tooltip);
   toolbar.createDownloadSvgButton(
     ids.buttons.save,
@@ -759,24 +727,6 @@ function _addToolBar(
     `${ids.root}-save.svg`,
     ids.clone
   );
-
-  const __addFilter = () => {
-    // so far this is only applicable for topExpressed gene heatmap
-    const id = ids.buttons.filter;
-    toolbar.createButton(id, "fa-filter");
-    select(`#${id}`)
-      .on("click", function () {
-        // toggle the applied filter
-        launchTopExpressed(qTissue, ids.root, ids.violin, urls, !filterGenes);
-      })
-      .on("mouseover", function (event) {
-        if (filterGenes) toolbar.tooltip.show("Include Mitochondrial Genes", event);
-        else toolbar.tooltip.show("Exclude Mitochondrial Genes", event);
-      })
-      .on("mouseout", function () {
-        toolbar.tooltip.hide();
-      });
-  };
 
   const __addSortTissues = () => {
     const id = ids.buttons.sort;
@@ -813,7 +763,6 @@ function _addToolBar(
         toolbar.tooltip.hide();
       });
   };
-  if (filterGenes !== undefined) __addFilter();
   __addSortTissues();
   __addClusterTissues();
 }
